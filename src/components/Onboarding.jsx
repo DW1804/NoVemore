@@ -1,0 +1,161 @@
+import { useState } from 'react';
+import { ArrowRight, CalendarDays, Check, Heart, Sparkles, User } from 'lucide-react';
+import Brand from './Brand';
+import { STATUSES } from '../lib/constants';
+import { todayISO } from '../lib/milestones';
+
+const inputBase =
+  'w-full rounded-2xl border border-cream-200 bg-white/80 px-4 py-3 text-[15px] text-cocoa-800 placeholder:text-cocoa-300 outline-none transition focus:border-blush-300 focus:ring-4 focus:ring-blush-100';
+
+export default function Onboarding({ onDone }) {
+  const [name, setName] = useState('');
+  const [status, setStatus] = useState('searching');
+  const [partnerName, setPartnerName] = useState('');
+  const [startDate, setStartDate] = useState(todayISO());
+  const [touched, setTouched] = useState(false);
+
+  const needsPartner = status === 'partner';
+  const valid = name.trim().length > 0 && (!needsPartner || (partnerName.trim().length > 0 && startDate));
+
+  const submit = (event) => {
+    event.preventDefault();
+    setTouched(true);
+    if (!valid) return;
+    onDone({
+      name: name.trim(),
+      status,
+      partnerName: needsPartner ? partnerName.trim() : '',
+      startDate: needsPartner ? startDate : '',
+      onboarded: true,
+    });
+  };
+
+  return (
+    <div className="relative flex min-h-screen items-center justify-center overflow-hidden px-4 py-10">
+      <div className="pointer-events-none absolute inset-0">
+        <div className="absolute -left-16 top-10 h-72 w-72 rounded-full bg-blush-100 opacity-80 blur-3xl" />
+        <div className="absolute -right-10 bottom-0 h-80 w-80 rounded-full bg-lilac-100 opacity-80 blur-3xl" />
+        <div className="absolute left-1/2 top-1/3 h-64 w-64 rounded-full bg-cream-100 blur-3xl" />
+      </div>
+
+      <div className="relative w-full max-w-md animate-rise">
+        <div className="mb-6 flex justify-center">
+          <Brand />
+        </div>
+
+        <form
+          onSubmit={submit}
+          className="rounded-4xl border border-white/70 bg-white/85 p-6 shadow-soft backdrop-blur-xl sm:p-8"
+        >
+          <div className="mb-6 text-center">
+            <span className="mb-3 inline-flex items-center gap-1.5 rounded-full bg-blush-50 px-3 py-1 text-[11px] font-semibold uppercase tracking-wide text-blush-500">
+              <Sparkles className="h-3 w-3" /> Phase 1 · Bản dùng thử
+            </span>
+            <h1 className="font-display text-2xl font-bold text-cocoa-800">Chào bạn, mình là NoVemore</h1>
+            <p className="mt-2 text-sm leading-relaxed text-cocoa-500">
+              Một không gian nhỏ để hai người hiểu nhau hơn mỗi ngày. Bắt đầu bằng vài thông tin thật nhanh nhé.
+            </p>
+          </div>
+
+          <label className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-cocoa-500" htmlFor="name">
+            <User className="h-3.5 w-3.5" /> Tên của bạn
+          </label>
+          <input
+            id="name"
+            className={inputBase}
+            placeholder="Ví dụ: Linh"
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            autoComplete="given-name"
+          />
+          {touched && !name.trim() && <p className="mt-1.5 text-xs text-blush-500">Bạn nhập tên để mình chào đúng nhé.</p>}
+
+          <p className="mb-2 mt-6 flex items-center gap-1.5 text-xs font-semibold text-cocoa-500">
+            <Heart className="h-3.5 w-3.5" /> Tình trạng mối quan hệ
+          </p>
+          <div className="grid grid-cols-2 gap-2.5">
+            {STATUSES.map((item) => {
+              const active = status === item.id;
+              return (
+                <button
+                  type="button"
+                  key={item.id}
+                  onClick={() => setStatus(item.id)}
+                  aria-pressed={active}
+                  className={`relative rounded-2xl border px-3 py-3 text-left transition ${
+                    active
+                      ? 'border-blush-300 bg-blush-50 shadow-card'
+                      : 'border-cream-200 bg-white/70 hover:border-blush-200 hover:bg-blush-50/40'
+                  }`}
+                >
+                  <span className="text-base">{item.emoji}</span>
+                  <span className="mt-1 block text-sm font-semibold text-cocoa-800">{item.label}</span>
+                  <span className="mt-0.5 block text-[11px] leading-snug text-cocoa-400">{item.desc}</span>
+                  {active && (
+                    <span className="absolute right-2 top-2 grid h-4 w-4 place-items-center rounded-full bg-blush-400 text-white">
+                      <Check className="h-3 w-3" strokeWidth={3} />
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+
+          <div
+            className={`grid transition-all duration-500 ${
+              needsPartner ? 'mt-5 grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'
+            }`}
+          >
+            <div className="overflow-hidden">
+              <div className="rounded-2xl border border-blush-100 bg-blush-50/60 p-4">
+                <p className="mb-3 text-xs font-semibold text-cocoa-500">Một chút về người ấy</p>
+
+                <label className="mb-1.5 block text-xs font-medium text-cocoa-500" htmlFor="partner">
+                  Tên người yêu
+                </label>
+                <input
+                  id="partner"
+                  className={inputBase}
+                  placeholder="Ví dụ: Minh"
+                  value={partnerName}
+                  onChange={(event) => setPartnerName(event.target.value)}
+                />
+                {touched && needsPartner && !partnerName.trim() && (
+                  <p className="mt-1.5 text-xs text-blush-500">Cần tên người ấy để đếm ngày yêu cùng nhau.</p>
+                )}
+
+                <label
+                  className="mb-1.5 mt-3 flex items-center gap-1.5 text-xs font-medium text-cocoa-500"
+                  htmlFor="start"
+                >
+                  <CalendarDays className="h-3.5 w-3.5" /> Ngày bắt đầu yêu
+                </label>
+                <input
+                  id="start"
+                  type="date"
+                  max={todayISO()}
+                  className={inputBase}
+                  value={startDate}
+                  onChange={(event) => setStartDate(event.target.value)}
+                />
+              </div>
+            </div>
+          </div>
+
+          <button
+            type="submit"
+            disabled={!valid}
+            className="mt-6 flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-blush-400 to-blush-500 px-5 py-3.5 text-sm font-semibold text-white shadow-soft transition hover:brightness-105 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-55"
+          >
+            Bắt đầu hành trình
+            <ArrowRight className="h-4 w-4" />
+          </button>
+
+          <p className="mt-3 text-center text-[11px] leading-relaxed text-cocoa-400">
+            Dữ liệu chỉ được lưu trên thiết bị của bạn. Không cần tài khoản, không cần backend.
+          </p>
+        </form>
+      </div>
+    </div>
+  );
+}

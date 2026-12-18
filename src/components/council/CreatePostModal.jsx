@@ -1,0 +1,116 @@
+import React, { useState } from 'react';
+import { X, Heart, ThumbsUp, Send } from 'lucide-react';
+
+const GROUPS = {
+  men: 'Hội đồng Nam',
+  women: 'Hội đồng Nữ',
+  lgbt: 'LGBT+ / Queer',
+  opposite: 'Góc nhìn khác giới',
+};
+
+export default function CreatePostModal({ isOpen, onClose, onSubmit }) {
+  const [group, setGroup] = useState('men');
+  const [tags, setTags] = useState([]);
+  const [title, setTitle] = useState('');
+  const [content, setContent] = useState('');
+  const [isAnon, setIsAnon] = useState(true);
+
+  if (!isOpen) return null;
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-900/40 backdrop-blur-sm">
+      <div className="bg-[#FFFBF7] border border-rose-200/60 rounded-3xl w-full max-w-lg shadow-xl overflow-hidden flex flex-col max-h-[90vh]">
+        <div className="px-6 py-4 border-b border-rose-100 flex items-center justify-between bg-white/60">
+          <h2 className="text-lg font-bold text-stone-900">Đặt câu hỏi / Chia sẻ</h2>
+          <button onClick={onClose} className="w-8 h-8 rounded-full hover:bg-stone-100 text-stone-500 flex items-center justify-center">
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!title.trim() || !content.trim()) return;
+            if (!onSubmit({ group, tags, title: title.trim(), content: content.trim(), anonymous: isAnon })) return;
+            setTitle(''); setContent(''); setTags([]); onClose();
+          }}
+          className="p-6 overflow-y-auto space-y-4 flex-1"
+        >
+          <div>
+            <label className="block text-xs font-semibold text-stone-700 uppercase tracking-wider mb-2">Hội Đồng</label>
+            <div className="grid grid-cols-2 gap-2">
+              {Object.entries(GROUPS).map(([id, name]) => (
+                <button
+                  type="button"
+                  key={id}
+                  onClick={() => setGroup(id)}
+                  className={`px-3 py-2.5 rounded-xl text-xs font-medium border text-left ${group === id ? 'bg-rose-50 border-rose-300 text-rose-700' : 'bg-white border-stone-200 text-stone-700'}`}
+                >
+                  {name}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-stone-700 uppercase tracking-wider mb-2">Chủ đề (tối đa 3)</label>
+            <div className="flex flex-wrap gap-2">
+              {['Tài chính', 'Ghen tuông', 'Yêu xa', 'Cờ đỏ', 'Tâm lý', 'Giao tiếp'].map((t) => {
+                const sel = tags.includes(t);
+                return (
+                  <button
+                    type="button"
+                    key={t}
+                    onClick={() => {
+                      if (sel) setTags(tags.filter(x => x !== t));
+                      else if (tags.length < 3) setTags([...tags, t]);
+                    }}
+                    className={`text-xs px-3 py-1.5 rounded-lg font-medium border ${sel ? 'bg-purple-100 border-purple-300 text-purple-700' : 'bg-white border-stone-200 text-stone-600'}`}
+                  >
+                    #{t}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-stone-700 uppercase tracking-wider mb-2">Tiêu đề *</label>
+            <input
+              type="text"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="Tiêu đề câu hỏi..."
+              className="w-full px-4 py-2.5 rounded-xl border border-stone-200 focus:border-rose-400 text-sm bg-white outline-none"
+              required
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-stone-700 uppercase tracking-wider mb-2">Nội dung *</label>
+            <textarea
+              rows={3}
+              value={content}
+              onChange={(e) => setContent(e.target.value)}
+              placeholder="Chia sẻ nội dung..."
+              className="w-full px-4 py-2.5 rounded-xl border border-stone-200 focus:border-rose-400 text-sm bg-white outline-none resize-none"
+              required
+            />
+          </div>
+
+          <div className="flex items-center justify-between p-3 rounded-xl bg-white border border-stone-200">
+            <span className="text-xs font-medium text-stone-700">Đăng ẩn danh</span>
+            <input type="checkbox" checked={isAnon} onChange={(e) => setIsAnon(e.target.checked)} className="w-4 h-4 text-rose-600 rounded cursor-pointer" />
+          </div>
+
+          <div className="pt-2 flex items-center justify-end gap-3">
+            <button type="button" onClick={onClose} className="px-5 py-2.5 rounded-xl border border-stone-200 text-stone-600 text-sm">Hủy</button>
+            <button type="submit" disabled={!title.trim() || !content.trim()} className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-rose-500 to-pink-500 text-white text-sm font-semibold shadow-md shadow-rose-200 disabled:opacity-50">
+              Đăng bài (+5 điểm)
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
