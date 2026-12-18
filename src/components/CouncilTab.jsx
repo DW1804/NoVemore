@@ -6,14 +6,22 @@ import PostCard from './council/PostCard.jsx';
 import CreatePostModal from './council/CreatePostModal.jsx';
 import PostDetailModal from './council/PostDetailModal.jsx';
 
-export default function CouncilTab() {
+const SUBMIT_ERRORS = {
+  empty: 'Vui lòng nhập đầy đủ nội dung.',
+  duplicate: 'Bạn đã gửi nội dung này rồi.',
+  missing: 'Không tìm thấy bài viết để bình luận.',
+  storage: 'Không lưu được nội dung. Vui lòng thử lại.',
+};
+
+export default function CouncilTab({ onIntimacyChange }) {
   const [posts, setPosts] = useState([]);
   const [interactions, setInteractions] = useState({ likedPostIds: [], helpfulCommentIds: [] });
   const [selectedGroup, setSelectedGroup] = useState('all');
   const [selectedTag, setSelectedTag] = useState('all');
   
   const [isCreateOpen, setIsCreateOpen] = useState(false);
-  const [activePost, setActivePost] = useState(null);
+  const [activePostId, setActivePostId] = useState(null);
+  const activePost = posts.find((post) => post.id === activePostId);
   const [toastMessage, setToastMessage] = useState(null);
 
   useEffect(() => {
@@ -30,11 +38,21 @@ export default function CouncilTab() {
     setTimeout(() => setToastMessage(null), 3500);
   };
 
-  const handleCreatePost = (postData) => {
-    DataService.createCouncilPost(postData);
+  const handleSubmission = (result, successMessage) => {
+    if (!result.ok) {
+      showToast(SUBMIT_ERRORS[result.reason]);
+      return false;
+    }
     loadData();
-    showToast('✨ Đăng bài thành công! +5 điểm thân thiết đã được cộng.');
+    onIntimacyChange?.(result.intimacy);
+    showToast(result.awarded > 0
+      ? `${successMessage} +${result.awarded} điểm thân thiết.`
+      : `${successMessage} Chưa lưu được điểm thân thiết.`);
+    return true;
   };
+
+  const handleCreatePost = (postData) =>
+    handleSubmission(DataService.createCouncilPost(postData), 'Đã đăng bài!');
 
   const handleLikePost = (postId) => {
     const res = DataService.toggleLikePost(postId);
@@ -49,14 +67,8 @@ export default function CouncilTab() {
     showToast(res.helpful ? '⭐ Đã đánh dấu hữu ích!' : 'Đã bỏ đánh dấu hữu ích');
   };
 
-  const handleAddComment = (postId, commentData) => {
-    DataService.addCouncilComment(postId, commentData);
-    loadData();
-    const updatedPosts = DataService.getCouncilPosts();
-    const current = updatedPosts.find((p) => p.id === postId);
-    if (current) setActivePost(current);
-    showToast('💬 Gửi bình luận thành công! +5 điểm thân thiết đã được cộng.');
-  };
+  const handleAddComment = (postId, commentData) =>
+    handleSubmission(DataService.addCouncilComment(postId, commentData), 'Đã gửi bình luận!');
 
   const filteredPosts = posts.filter((post) => {
     const matchGroup = selectedGroup === 'all' || post.group === selectedGroup;
@@ -148,7 +160,7 @@ export default function CouncilTab() {
               post={post}
               isLiked={interactions.likedPostIds.includes(post.id)}
               onLike={handleLikePost}
-              onOpenDetail={(p) => setActivePost(p)}
+              onOpenDetail={(p) => setActivePostId(p.id)}
             />
           ))}
         </div>
@@ -182,7 +194,7 @@ export default function CouncilTab() {
       <PostDetailModal
         isOpen={Boolean(activePost)}
         post={activePost}
-        onClose={() => setActivePost(null)}
+        onClose={() => setActivePostId(null)}
         liked={activePost ? interactions.likedPostIds.includes(activePost.id) : false}
         onLike={handleLikePost}
         helpfulCommentIds={interactions.helpfulCommentIds}

@@ -19,6 +19,7 @@ import SettingsTab from './components/SettingsTab';
 import CouncilTab from './components/CouncilTab';
 
 import Toast from './components/Toast';
+import AnniversaryModal from './components/AnniversaryModal';
 
 const TAB_META = {
   couple: { id: 'couple', label: 'Tình trạng cặp đôi', short: 'Cặp đôi', icon: Heart },
@@ -219,7 +220,7 @@ export default function App() {
 
             {tab === 'play' && <PlayTab user={user} onCardDone={handleCardDone} />}
 
-            {tab === 'council' && <CouncilTab />}
+            {tab === 'council' && <CouncilTab onIntimacyChange={setIntimacy} />}
 
 
             {tab === 'tarot' && (

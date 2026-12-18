@@ -16,6 +16,9 @@ const KEYS = {
 
 const COUNCIL_POST_POINTS = 5;
 const COUNCIL_COMMENT_POINTS = 5;
+const ANONYMOUS_AUTHOR = 'Thành viên ẩn danh';
+const cleanText = (value) => String(value ?? '').trim();
+const comparableText = (value) => cleanText(value).normalize('NFC').replace(/\s+/g, ' ').toLocaleLowerCase('vi');
 
 
 const LEGACY_KEYS = ['novemore.v1.user', 'novemore.v1.checklist', 'novemore.v1.intimacy'];
@@ -67,12 +70,17 @@ function read(key, fallback) {
   }
 }
 
-function write(key, value) {
+function writeStored(key, value) {
   try {
     window.localStorage.setItem(key, JSON.stringify(value));
-  } catch (error) {
-    /* storage full or blocked — keep in-memory state usable */
+    return true;
+  } catch {
+    return false;
   }
+}
+
+function write(key, value) {
+  writeStored(key, value);
   return value;
 }
 
@@ -95,17 +103,30 @@ function seedChecklist() {
 
 function migrateLegacy() {
   LEGACY_KEYS.forEach((legacyKey) => {
-    if (window.localStorage.getItem(legacyKey) === null) return;
-    const target = `${NS}.${legacyKey.split('.').pop()}`;
-    if (window.localStorage.getItem(target) === null) {
-      try {
-        window.localStorage.setItem(target, window.localStorage.getItem(legacyKey));
-      } catch (error) {
-        /* noop */
-      }
+    try {
+      const storage = window.localStorage;
+      const raw = storage.getItem(legacyKey);
+      if (raw === null) return;
+      const target = `${NS}.${legacyKey.split('.').pop()}`;
+      if (storage.getItem(target) !== null) return;
+      storage.setItem(target, raw);
+      // Preserve the v1 value unless the exact copy can be read back.
+      if (storage.getItem(target) === raw) drop(legacyKey);
+    } catch {
+      // Leave the legacy value available for a later migration attempt.
     }
-    drop(legacyKey);
   });
+}
+
+function councilAuthor(anonymous) {
+  return anonymous === false ? DataService.getUser().name || ANONYMOUS_AUTHOR : ANONYMOUS_AUTHOR;
+}
+
+function councilAward(entry, points, reason) {
+  const previous = DataService.getIntimacy().points;
+  DataService.updateIntimacy(points, reason);
+  const intimacy = DataService.getIntimacy();
+  return { ok: true, entry, intimacy, awarded: intimacy.points - previous };
 }
 
 migrateLegacy();
@@ -295,51 +316,59 @@ const DataService = {
     return write(KEYS.councilInteractions, interactions);
   },
 
-  createCouncilPost(postData) {
-    const user = DataService.getUser();
-    const authorName = user.name || 'Thành viên ẩn danh';
+  createCouncilPost(postData = {}) {
+    const title = cleanText(postData.title);
+    const content = cleanText(postData.content);
+    if (!title || !content) return { ok: false, reason: 'empty' };
+
+    const posts = DataService.getCouncilPosts();
+    const duplicate = posts.some((post) =>
+      post.id?.startsWith('cpost_') && comparableText(post.title) === comparableText(title)
+      && comparableText(post.content) === comparableText(content)
+    );
+    if (duplicate) return { ok: false, reason: 'duplicate' };
+
     const newPost = {
       id: uid('cpost'),
       group: postData.group || 'all',
       tags: Array.isArray(postData.tags) ? postData.tags : [],
-      title: String(postData.title || '').trim(),
-      content: String(postData.content || '').trim(),
-      author: authorName,
+      title,
+      content,
+      author: councilAuthor(postData.anonymous),
       likesCount: 0,
       helpfulCount: 0,
       createdAt: new Date().toISOString(),
       comments: [],
     };
-    const posts = [newPost, ...DataService.getCouncilPosts()];
-    DataService.saveCouncilPosts(posts);
-    DataService.updateIntimacy(COUNCIL_POST_POINTS, 'Tạo bài viết mới trong Góc Hội Đồng');
-    return newPost;
+    if (!writeStored(KEYS.councilPosts, [newPost, ...posts])) return { ok: false, reason: 'storage' };
+    return councilAward(newPost, COUNCIL_POST_POINTS, 'Tạo bài viết mới trong Góc Hội Đồng');
   },
 
   addCouncilComment(postId, commentData) {
-    const user = DataService.getUser();
-    const authorName = user.name || 'Thành viên ẩn danh';
-    const commentContent = typeof commentData === 'string' ? commentData : commentData?.content;
-    const trimmed = String(commentContent || '').trim();
-    if (!trimmed) return null;
+    const content = cleanText(typeof commentData === 'string' ? commentData : commentData?.content);
+    if (!content) return { ok: false, reason: 'empty' };
+
+    const posts = DataService.getCouncilPosts();
+    const postIndex = posts.findIndex((post) => post.id === postId);
+    if (postIndex === -1) return { ok: false, reason: 'missing' };
+    const post = posts[postIndex];
+    const comments = post.comments || [];
+    const duplicate = comments.some((comment) =>
+      comment.id?.startsWith('ccmt_') && comparableText(comment.content) === comparableText(content)
+    );
+    if (duplicate) return { ok: false, reason: 'duplicate' };
 
     const newComment = {
       id: uid('ccmt'),
-      author: authorName,
-      content: trimmed,
+      author: councilAuthor(commentData?.anonymous),
+      content,
       helpfulCount: 0,
       createdAt: new Date().toISOString(),
     };
-
-    const posts = DataService.getCouncilPosts().map((post) => {
-      if (post.id !== postId) return post;
-      const comments = [...(post.comments || []), newComment];
-      return { ...post, comments };
-    });
-
-    DataService.saveCouncilPosts(posts);
-    DataService.updateIntimacy(COUNCIL_COMMENT_POINTS, 'Gửi bình luận trong Góc Hội Đồng');
-    return newComment;
+    const updatedPosts = [...posts];
+    updatedPosts[postIndex] = { ...post, comments: [...comments, newComment] };
+    if (!writeStored(KEYS.councilPosts, updatedPosts)) return { ok: false, reason: 'storage' };
+    return councilAward(newComment, COUNCIL_COMMENT_POINTS, 'Gửi bình luận trong Góc Hội Đồng');
   },
 
   toggleLikePost(postId) {

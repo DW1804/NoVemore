@@ -31,7 +31,7 @@ export default function CreatePostModal({ isOpen, onClose, onSubmit }) {
           onSubmit={(e) => {
             e.preventDefault();
             if (!title.trim() || !content.trim()) return;
-            onSubmit({ group, tags, title: title.trim(), content: content.trim(), author: isAnon ? 'Thành viên ẩn danh' : undefined });
+            if (!onSubmit({ group, tags, title: title.trim(), content: content.trim(), anonymous: isAnon })) return;
             setTitle(''); setContent(''); setTags([]); onClose();
           }}
           className="p-6 overflow-y-auto space-y-4 flex-1"

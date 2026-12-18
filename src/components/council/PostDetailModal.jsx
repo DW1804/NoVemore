@@ -76,7 +76,7 @@ export default function PostDetailModal({ isOpen, post, onClose, liked, onLike, 
               onSubmit={(e) => {
                 e.preventDefault();
                 if (!text.trim()) return;
-                onSubmitComment(post.id, { content: text.trim(), author: isAnon ? 'Thành viên ẩn danh' : undefined });
+                if (!onSubmitComment(post.id, { content: text.trim(), anonymous: isAnon })) return;
                 setText('');
               }}
               className="bg-white p-4 rounded-2xl border border-stone-200 space-y-3"
