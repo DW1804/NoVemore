@@ -1,0 +1,273 @@
+import { useState } from 'react';
+import {
+  Bell,
+  CalendarDays,
+  Check,
+  CheckCircle2,
+  Heart,
+  Plus,
+  Sparkles,
+  Trash2,
+  Trophy,
+} from 'lucide-react';
+import { daysTogether, formatDate, nextMilestones } from '../lib/milestones';
+import { progressOf, LEVELS } from '../lib/intimacy';
+
+function MilestoneRow({ milestone, days }) {
+  const total = Math.max(1, milestone.days);
+  const pct = Math.min(100, Math.round((days / total) * 100));
+  return (
+    <div className="flex items-center gap-3">
+      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-lilac-100 text-[13px] font-bold text-lilac-500">
+        {milestone.days - days}
+      </span>
+      <div className="min-w-0 flex-1">
+        <div className="flex items-baseline justify-between gap-2">
+          <p className="truncate text-[13px] font-semibold text-cocoa-700">{milestone.label}</p>
+          <p className="shrink-0 text-[11px] text-cocoa-400">còn {milestone.days - days} ngày</p>
+        </div>
+        <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-cream-200">
+          <div
+            className="h-full rounded-full bg-gradient-to-r from-lilac-300 to-blush-300 transition-all duration-700"
+            style={{ width: `${pct}%` }}
+          />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default function CoupleTab({
+  user,
+  checklist,
+  intimacy,
+  onToggle,
+  onAdd,
+  onRemove,
+  onPreviewAnniversary,
+  onGoSettings,
+}) {
+  const [draft, setDraft] = useState('');
+
+  const hasDate = Boolean(user.startDate);
+  const days = daysTogether(user.startDate);
+  const upcoming = nextMilestones(days, 3);
+  const nearest = upcoming[0];
+  const progress = progressOf(intimacy.points);
+  const doneCount = checklist.filter((item) => item.done).length;
+
+  const submit = (event) => {
+    event.preventDefault();
+    if (!draft.trim()) return;
+    onAdd(draft);
+    setDraft('');
+  };
+
+  return (
+    <div className="space-y-5">
+      <section className="relative overflow-hidden rounded-4xl border border-white/70 bg-gradient-to-br from-blush-100 via-cream-50 to-lilac-100 p-6 shadow-soft sm:p-8">
+        <div className="pointer-events-none absolute -right-6 -top-8 text-blush-200/70">
+          <Heart className="h-32 w-32" fill="currentColor" strokeWidth={0} />
+        </div>
+        <div className="pointer-events-none absolute bottom-0 left-1/3 text-lilac-200/60">
+          <Heart className="h-20 w-20" fill="currentColor" strokeWidth={0} />
+        </div>
+
+        <div className="relative">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-white/70 px-3 py-1 text-[11px] font-semibold uppercase tracking-wide text-blush-500">
+            <Sparkles className="h-3 w-3" /> Chuyện của hai đứa
+          </span>
+
+          <p className="mt-4 text-sm font-medium text-cocoa-500">Chúng mình đã bên nhau</p>
+
+          {hasDate ? (
+            <>
+              <div className="mt-1 flex items-end gap-2">
+                <span className="bg-gradient-to-br from-blush-500 to-lilac-400 bg-clip-text font-display text-[64px] font-bold leading-none text-transparent sm:text-[76px]">
+                  {days}
+                </span>
+                <span className="pb-2 text-lg font-semibold text-cocoa-600">ngày</span>
+              </div>
+              <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-cocoa-600">
+                <Heart className="h-3.5 w-3.5 text-blush-400" fill="currentColor" strokeWidth={0} />
+                <span className="font-semibold text-cocoa-800">{user.name}</span>
+                <span className="text-cocoa-400">&</span>
+                <span className="font-semibold text-cocoa-800">{user.partnerName || 'người ấy'}</span>
+                <span className="text-cocoa-300">·</span>
+                <span className="text-cocoa-400">từ {formatDate(user.startDate)}</span>
+              </p>
+            </>
+          ) : (
+            <div className="mt-2">
+              <p className="font-display text-xl font-bold text-cocoa-800">Chưa có ngày bắt đầu</p>
+              <p className="mt-1 text-sm text-cocoa-500">Thêm ngày hai bạn bắt đầu để mình đếm giúp nhé.</p>
+              <button
+                onClick={onGoSettings}
+                className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-xs font-semibold text-blush-500 shadow-card transition hover:bg-blush-50"
+              >
+                <CalendarDays className="h-3.5 w-3.5" /> Thiết lập ngay
+              </button>
+            </div>
+          )}
+
+          {hasDate && nearest && (
+            <div className="mt-5 flex flex-wrap items-center gap-2">
+              <div className="flex items-center gap-2 rounded-2xl bg-white/75 px-3.5 py-2.5 ring-1 ring-white">
+                <CalendarDays className="h-4 w-4 text-lilac-500" />
+                <span className="text-[13px] text-cocoa-600">
+                  Còn <b className="text-cocoa-800">{nearest.days - days}</b> ngày tới{' '}
+                  <b className="text-blush-500">{nearest.label}</b>
+                </span>
+              </div>
+              <button
+                onClick={onPreviewAnniversary}
+                className="inline-flex items-center gap-1.5 rounded-2xl bg-cocoa-800 px-3.5 py-2.5 text-[13px] font-semibold text-cream-50 transition hover:bg-cocoa-900 active:scale-[0.98]"
+              >
+                <Bell className="h-3.5 w-3.5" /> Xem thử thông báo kỷ niệm
+              </button>
+            </div>
+          )}
+        </div>
+      </section>
+
+      {hasDate && (
+        <section className="rounded-4xl border border-white/70 bg-white/80 p-5 shadow-card backdrop-blur sm:p-6">
+          <div className="mb-4 flex items-center justify-between">
+            <h2 className="font-display text-base font-bold text-cocoa-800">Cột mốc sắp tới</h2>
+            <span className="text-[11px] font-medium text-cocoa-400">3 mốc gần nhất</span>
+          </div>
+          <div className="space-y-3.5">
+            {upcoming.map((milestone) => (
+              <MilestoneRow key={milestone.days} milestone={milestone} days={days} />
+            ))}
+          </div>
+        </section>
+      )}
+
+      <section className="rounded-4xl border border-white/70 bg-white/80 p-5 shadow-card backdrop-blur sm:p-6">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h2 className="font-display text-base font-bold text-cocoa-800">Độ thân thiết</h2>
+            <p className="mt-0.5 text-xs text-cocoa-400">Tăng dần khi hai bạn hoàn thành hoạt động và chơi câu hỏi</p>
+          </div>
+          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-blush-50 text-lg">
+            {progress.level.emoji}
+          </span>
+        </div>
+
+        <div className="mt-4 flex items-end justify-between">
+          <p className="font-display text-xl font-bold text-cocoa-800">{progress.level.name}</p>
+          <p className="text-sm font-semibold text-blush-500">
+            {intimacy.points}
+            <span className="text-xs font-medium text-cocoa-300"> điểm</span>
+          </p>
+        </div>
+
+        <div className="mt-2.5 h-3 overflow-hidden rounded-full bg-cream-200">
+          <div
+            className="h-full rounded-full bg-gradient-to-r from-blush-300 via-blush-400 to-lilac-400 transition-all duration-700 ease-out"
+            style={{ width: `${Math.max(progress.pct, 3)}%` }}
+          />
+        </div>
+
+        <div className="mt-2 flex items-center justify-between text-[11px] text-cocoa-400">
+          <span>Cấp {progress.levelIndex + 1}/{LEVELS.length}</span>
+          <span>
+            {progress.isMax
+              ? 'Cấp cao nhất rồi 💎'
+              : `còn ${progress.toNext} điểm để lên ${progress.next.name}`}
+          </span>
+        </div>
+
+        <p className="mt-3 rounded-2xl bg-cream-100 px-3.5 py-2.5 text-[12.5px] leading-relaxed text-cocoa-500">
+          {progress.level.note}
+        </p>
+
+        <div className="mt-3 flex items-center gap-2 text-[11px] font-medium text-cocoa-400">
+          <Trophy className="h-3.5 w-3.5 text-blush-300" />
+          Đã hoàn thành {doneCount}/{checklist.length} hoạt động
+        </div>
+      </section>
+
+      <section className="rounded-4xl border border-white/70 bg-white/80 p-5 shadow-card backdrop-blur sm:p-6">
+        <div className="flex items-center justify-between">
+          <div>
+            <h2 className="font-display text-base font-bold text-cocoa-800">Checklist hoạt động</h2>
+            <p className="mt-0.5 text-xs text-cocoa-400">Mỗi việc tick xong là +5 điểm thân thiết</p>
+          </div>
+          <span className="rounded-full bg-blush-50 px-2.5 py-1 text-[11px] font-semibold text-blush-500">
+            {doneCount}/{checklist.length}
+          </span>
+        </div>
+
+        <ul className="mt-4 space-y-2">
+          {checklist.map((item) => (
+            <li
+              key={item.id}
+              className={`group flex items-center gap-3 rounded-2xl border px-3 py-2.5 transition ${
+                item.done ? 'border-blush-100 bg-blush-50/60' : 'border-cream-200 bg-white/60 hover:border-blush-200'
+              }`}
+            >
+              <button
+                onClick={() => onToggle(item.id)}
+                aria-pressed={item.done}
+                aria-label={item.done ? 'Bỏ hoàn thành' : 'Đánh dấu hoàn thành'}
+                className={`grid h-6 w-6 shrink-0 place-items-center rounded-lg border transition ${
+                  item.done
+                    ? 'border-blush-400 bg-blush-400 text-white'
+                    : 'border-cream-300 bg-white text-transparent hover:border-blush-300'
+                }`}
+              >
+                <Check className="h-3.5 w-3.5" strokeWidth={3} />
+              </button>
+
+              <span
+                className={`flex-1 text-[13.5px] leading-snug transition ${
+                  item.done ? 'text-cocoa-400 line-through' : 'text-cocoa-700'
+                }`}
+              >
+                {item.text}
+              </span>
+
+              <button
+                onClick={() => onRemove(item.id)}
+                aria-label="Xoá hoạt động"
+                className="rounded-lg p-1.5 text-cocoa-300 transition hover:bg-blush-100 hover:text-blush-500"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </button>
+            </li>
+          ))}
+
+          {checklist.length === 0 && (
+            <li className="rounded-2xl border border-dashed border-cream-200 px-4 py-6 text-center text-[13px] text-cocoa-400">
+              Chưa có hoạt động nào. Thêm một việc nhỏ để bắt đầu nhé.
+            </li>
+          )}
+        </ul>
+
+        <form onSubmit={submit} className="mt-3 flex items-center gap-2">
+          <input
+            value={draft}
+            onChange={(event) => setDraft(event.target.value)}
+            placeholder="Thêm một việc hai đứa muốn làm…"
+            className="min-w-0 flex-1 rounded-2xl border border-cream-200 bg-white/80 px-3.5 py-2.5 text-[13.5px] text-cocoa-800 placeholder:text-cocoa-300 outline-none transition focus:border-blush-300 focus:ring-4 focus:ring-blush-100"
+          />
+          <button
+            type="submit"
+            disabled={!draft.trim()}
+            className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-blush-400 text-white shadow-card transition hover:bg-blush-500 active:scale-95 disabled:opacity-40"
+            aria-label="Thêm hoạt động"
+          >
+            <Plus className="h-4 w-4" strokeWidth={2.6} />
+          </button>
+        </form>
+
+        <p className="mt-3 flex items-center gap-1.5 text-[11px] text-cocoa-400">
+          <CheckCircle2 className="h-3.5 w-3.5 text-lilac-300" />
+          Mẹo: chọn việc nhỏ, làm thật, rồi mới tick.
+        </p>
+      </section>
+    </div>
+  );
+}
