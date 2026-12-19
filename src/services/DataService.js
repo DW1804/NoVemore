@@ -1,3 +1,4 @@
+import { watchCouple } from './coupleSync';
 import { supabase } from '../lib/supabaseClient';
 
 const KEYS = { settings: 'novemore.v2.settings' };
@@ -67,6 +68,9 @@ async function me() {
   return data.session.user.id;
 }
 const DataService = {
+  watchCouple(id, coupleId, refresh, leave) {
+    return watchCouple(supabase, id, coupleId, refresh, leave);
+  },
   profile(id) {
     return query(supabase.from('profiles').select('*').eq('id', id).single());
   },
@@ -80,7 +84,7 @@ const DataService = {
       cid
         ? query(supabase.from('checklist_items').select('*').eq('couple_id', cid).order('created_at').order('id'))
         : [],
-      this.getTarotHistory(id),
+      query(supabase.from('tarot_sessions').select('id').eq('user_id', id).limit(TAROT_HISTORY_LIMIT)),
       query(supabase.from('activity_counters').select('photo_strips_created,cards_completed').eq('user_id', id)),
     ]);
     return {
@@ -161,6 +165,10 @@ const DataService = {
         .order('created_at', { ascending: false })
         .limit(TAROT_HISTORY_LIMIT),
     );
+  },
+  async deleteTarotSession(id) {
+    const owner = await me();
+    return query(supabase.from('tarot_sessions').delete().eq('user_id', owner).eq('id', id).select('id').single());
   },
   async addTarotSession(session, cid) {
     await query(

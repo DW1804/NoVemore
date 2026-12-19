@@ -10,6 +10,7 @@ export const STRIP = {
 };
 
 export const FRAMES = [
+  { id: 'story', name: 'Story 9:16', desc: '1080 × 1920 · Pastel', swatch: ['#FFF1F2', '#DDD6FE'], ink: '#FB7185' },
   {
     id: 'pastel',
     name: 'Pastel Kiss',
@@ -40,9 +41,10 @@ export const FRAMES = [
   },
 ];
 
-export const frameOf = (id) => FRAMES.find((frame) => frame.id === id) || FRAMES[0];
+export const frameOf = (id) => FRAMES.find((frame) => frame.id === id) || FRAMES.find(frame => frame.id === 'pastel');
 
 export const STRIP_META = {
+  story: { pad: 60, gap: 30, topPad: 100, footer: 200, photoW: 960 },
   pastel: { pad: 44, gap: 22, topPad: 92, footer: 150 },
   polaroid: { pad: 34, gap: 26, topPad: 74, footer: 168 },
   film: { pad: 54, gap: 18, topPad: 84, footer: 132 },
@@ -51,11 +53,12 @@ export const STRIP_META = {
 
 export function stripMetrics(frameId = 'pastel', shots = SHOTS) {
   const meta = STRIP_META[frameId] || STRIP_META.pastel;
-  const W = STRIP.photoW + meta.pad * 2;
+  const photoW = meta.photoW ?? STRIP.photoW;
+  const W = photoW + meta.pad * 2;
   const slots = Array.from({ length: shots }, (_, index) => ({
     x: meta.pad,
     y: meta.topPad + index * (STRIP.photoH + meta.gap),
-    w: STRIP.photoW,
+    w: photoW,
     h: STRIP.photoH,
   }));
   const H = meta.topPad + shots * STRIP.photoH + (shots - 1) * meta.gap + meta.footer;
@@ -360,6 +363,7 @@ function drawLilac(ctx, { W, H, slots, images, meta, dateText }) {
 }
 
 const RENDERERS = {
+  story: drawPastel,
   pastel: drawPastel,
   polaroid: drawPolaroid,
   film: drawFilm,
@@ -410,4 +414,14 @@ export function fileToDataURL(file) {
 
 export function todayLabel() {
   return new Date().toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' });
+}
+
+export async function shareOrDownload(file, download, device = navigator) {
+  const files = [file];
+  if (!device.share || !device.canShare?.({ files })) return download(file);
+  try {
+    await device.share({ files });
+  } catch (error) {
+    if (error.name !== 'AbortError') throw error;
+  }
 }

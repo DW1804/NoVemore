@@ -98,12 +98,17 @@ function Workspace({ id }) {
     setToast({ id: Date.now(), message, tone });
   }, []);
 
+  const departed = useRef(null);
+  const pending = useRef(false);
+  const loading = useRef(false);
   const reload = useCallback(async () => {
     const n = ++version.current;
+    loading.current = true;
     setFailed(false);
     try {
       const next = await DataService.snapshot(id);
       if (n !== version.current) return;
+      if (departed.current && next.user.couple?.id === departed.current) throw Error('Stale membership');
       setData(next);
       setTab((t) => t ?? (next.user.couple ? 'couple' : 'play'));
     } catch {
@@ -111,13 +116,34 @@ function Workspace({ id }) {
         setFailed(true);
         notify('Không tải được dữ liệu. Hãy kiểm tra kết nối.', 'error');
       }
+    } finally {
+      if (n === version.current) {
+        loading.current = false;
+        if (pending.current) {
+          pending.current = false;
+          void reload();
+        }
+      }
     }
   }, [id, notify]);
+  const sync = useCallback(() => {
+    if (document.hidden) return;
+    if (lock.current || loading.current) pending.current = true;
+    else void reload();
+  }, [reload]);
+  const leave = useCallback((cid) => {
+    departed.current = cid;
+    setData(null);
+    setAnniversaryOpen(false);
+    setPair(false);
+    return reload();
+  }, [reload]);
+  const cid = user.couple?.id;
+  useEffect(() => {
+    if (user.id) return DataService.watchCouple(id, cid, sync, leave);
+  }, [id, user.id, cid, sync, leave]);
   useEffect(() => {
     reload();
-    const sync = () => {
-      if (!document.hidden && !lock.current) reload();
-    };
     window.addEventListener('focus', sync);
     const timer = setInterval(sync, 15000);
     return () => {
@@ -125,7 +151,7 @@ function Workspace({ id }) {
       clearInterval(timer);
       window.removeEventListener('focus', sync);
     };
-  }, [reload]);
+  }, [reload, sync]);
   const run = useCallback(
     async (action, message) => {
       if (lock.current) return false;
@@ -148,12 +174,7 @@ function Workspace({ id }) {
     },
     [notify, reload],
   );
-  const handleUnpaired = () => {
-    // Drop the previous couple before waiting for the new snapshot.
-    setData(null);
-    setAnniversaryOpen(false);
-    return reload();
-  };
+  const handleUnpaired = () => leave(cid);
 
   const handleOnboard = async (patch) => {
     if (await run(() => DataService.saveUser(patch), 'Đã lưu hồ sơ')) {
@@ -256,7 +277,7 @@ function Workspace({ id }) {
             </div>
           </header>
 
-          <main className="mx-auto w-full max-w-5xl px-4 pb-28 pt-5 md:max-w-[1020px] md:px-8 md:pb-12 md:pt-8">
+          <main className="mx-auto w-full max-w-5xl px-4 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-5 md:max-w-[1020px] md:px-8 md:pb-12 md:pt-8">
             {tab === 'couple' && couple && (
               <div className="mb-4">
                 <p className="text-[11.5px] font-semibold uppercase tracking-[0.14em] text-blush-400">
@@ -269,7 +290,7 @@ function Workspace({ id }) {
               </div>
             )}
 
-            <div key={tab} className="animate-fade-up">
+            <div key={tab} className={tab === 'council' ? '' : 'animate-fade-up'}>
               {tab === 'couple' && couple && (
                 <CoupleTab
                   user={user}
@@ -293,6 +314,8 @@ function Workspace({ id }) {
                   apiKey={settings.geminiApiKey}
                   model={settings.geminiModel}
 
+                  key={cid || 'solo'}
+                  onDelete={(sessionId) => run(() => DataService.deleteTarotSession(sessionId), 'Đã xóa lượt Tarot')}
                   onSession={handleTarotSession}
                   onOpenSettings={() => setTab('settings')}
                   onBack={goDiscover}

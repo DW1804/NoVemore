@@ -47,3 +47,11 @@
     text-wrap: balance;
   }
 }
+
+.fixed.inset-0.z-50 {
+  padding-block: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-bottom));
+}
+.fixed.inset-0.z-50 > div {
+  max-height: 100%;
+  overflow-y: auto;
+}

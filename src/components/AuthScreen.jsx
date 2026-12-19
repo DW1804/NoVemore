@@ -6,6 +6,9 @@ import BackgroundDecor from './BackgroundDecor';
 export default function AuthScreen() {
   const { signInWithGoogle, signInWithEmail, signUpWithEmail } = useAuth();
 
+  const [embedded, setEmbedded] = useState(() =>
+    /Zalo|Messenger|FBAN|FBAV|FB_IAB|Instagram|Line\/|; wv\)/i.test(navigator.userAgent)
+  );
   const [isSignUp, setIsSignUp] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -64,6 +67,12 @@ export default function AuthScreen() {
   return (
     <div className="min-h-screen bg-[#FFF5F7] flex flex-col items-center justify-center p-4 relative overflow-hidden font-sans">
       <BackgroundDecor />
+      {embedded && (
+        <aside className="relative mb-4 flex max-w-md items-start gap-3 rounded-2xl bg-lilac-50 p-4 text-sm text-cocoa-700">
+          Nếu Google không cho đăng nhập trong ứng dụng, hãy mở trang này bằng Safari hoặc Chrome.
+          <button onClick={() => setEmbedded(false)} className="font-bold text-blush-600">Đóng</button>
+        </aside>
+      )}
       <div className="w-full max-w-md bg-white/90 backdrop-blur-md rounded-3xl shadow-xl border border-pink-100 p-8 z-10 relative">
         <div className="text-center mb-8">
           <div className="w-16 h-16 bg-gradient-to-tr from-pink-400 to-rose-400 rounded-2xl mx-auto flex items-center justify-center shadow-lg shadow-pink-200 mb-4">
