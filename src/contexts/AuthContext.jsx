@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
 import { supabase } from '../lib/supabaseClient';
 
+import DataService from '../services/DataService';
 const AuthContext = createContext({});
 
 export const AuthProvider = ({ children }) => {
@@ -13,17 +14,7 @@ export const AuthProvider = ({ children }) => {
   // Fetch user profile from Supabase
   const fetchProfile = useCallback(async (userId) => {
     try {
-      const { data, error } = await supabase
-        .from('profiles')
-        .select('*')
-        .eq('id', userId)
-        .single();
-
-      if (error) {
-        // If profile doesn't exist yet (race condition with trigger), try fallback or create
-        console.warn('Fetch profile warning:', error.message);
-        return null;
-      }
+      const data = await DataService.profile(userId);
       return data;
     } catch (err) {
       console.error('Error fetching profile:', err);
@@ -34,35 +25,29 @@ export const AuthProvider = ({ children }) => {
   useEffect(() => {
     let isMounted = true;
 
-    // Check active session on mount
-    supabase.auth.getSession().then(async ({ data: { session } }) => {
+    // Supabase emits INITIAL_SESSION as well as subsequent sign-in changes.
+    let revision = 0;
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, next) => {
       if (!isMounted) return;
-      setSession(session);
-      setUser(session?.user ?? null);
-      if (session?.user) {
-        const userProfile = await fetchProfile(session.user.id);
-        if (isMounted) setProfile(userProfile);
-      }
-      if (isMounted) setAuthLoading(false);
+      const version = ++revision;
+      const account = next?.user ?? null;
+      setSession(next);
+      setUser(account);
+      setProfile((p) => (p?.id === account?.id ? p : null));
+      setAuthLoading(false);
+      // Keep database requests outside the auth callback.
+      if (account)
+        setTimeout(async () => {
+          if (!isMounted || revision !== version) return;
+          const p = await fetchProfile(account.id);
+          if (isMounted && revision === version) setProfile(p);
+        }, 0);
     });
-
-    // Listen to auth state changes
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (_event, session) => {
-      if (!isMounted) return;
-      setSession(session);
-      setUser(session?.user ?? null);
-      if (session?.user) {
-        const userProfile = await fetchProfile(session.user.id);
-        if (isMounted) setProfile(userProfile);
-      } else {
-        if (isMounted) setProfile(null);
-      }
-      if (isMounted) setAuthLoading(false);
-    });
-
     return () => {
       isMounted = false;
-      subscription?.unsubscribe();
+      subscription.unsubscribe();
     };
   }, [fetchProfile]);
 

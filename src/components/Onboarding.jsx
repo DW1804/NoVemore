@@ -9,11 +9,10 @@ import { todayISO } from '../lib/milestones';
 const inputBase =
   'w-full rounded-2xl border border-cream-200 bg-white/80 px-4 py-3 text-[15px] text-cocoa-800 placeholder:text-cocoa-300 outline-none transition focus:border-blush-300 focus:ring-4 focus:ring-blush-100';
 
-export default function Onboarding({ onDone }) {
-  const [name, setName] = useState('');
-  const [status, setStatus] = useState('searching');
+export default function Onboarding({ onDone, pairing, initialName = '' }) {
+  const [name, setName] = useState(initialName);
+  const [status, setStatus] = useState(pairing ? 'partner' : 'searching');
   const [partnerMode, setPartnerMode] = useState('create'); // 'create' | 'join'
-  const [partnerName, setPartnerName] = useState('');
   const [startDate, setStartDate] = useState(todayISO());
   const [inviteCode, setInviteCode] = useState('');
   const [loading, setLoading] = useState(false);
@@ -21,13 +20,15 @@ export default function Onboarding({ onDone }) {
   const [touched, setTouched] = useState(false);
 
   const needsPartner = status === 'partner';
-  const valid = name.trim().length > 0 && (!needsPartner || (partnerMode === 'create' ? (partnerName.trim().length > 0 && startDate) : inviteCode.trim().length === 6));
+  const valid =
+    name.trim().length > 0 &&
+    (!needsPartner || (partnerMode === 'create' ? startDate : inviteCode.trim().length === 6));
 
   const submit = async (event) => {
     event.preventDefault();
     setTouched(true);
     setErrorMsg('');
-    if (!valid) return;
+    if (loading || !valid) return;
 
     setLoading(true);
     try {
@@ -47,10 +48,9 @@ export default function Onboarding({ onDone }) {
         }
       }
 
-      onDone({
+      await onDone({
         name: name.trim(),
         status,
-        partnerName: needsPartner && partnerMode === 'create' ? partnerName.trim() : '',
         startDate: needsPartner && partnerMode === 'create' ? startDate : '',
         onboarded: true,
       });
@@ -99,7 +99,9 @@ export default function Onboarding({ onDone }) {
             onChange={(event) => setName(event.target.value)}
             autoComplete="given-name"
           />
-          {touched && !name.trim() && <p className="mt-1.5 text-xs text-blush-500">Bạn nhập tên để mình chào đúng nhé.</p>}
+          {touched && !name.trim() && (
+            <p className="mt-1.5 text-xs text-blush-500">Bạn nhập tên để mình chào đúng nhé.</p>
+          )}
 
           <p className="mb-2 mt-6 flex items-center gap-1.5 text-xs font-semibold text-cocoa-500">
             <Heart className="h-3.5 w-3.5" /> Tình trạng mối quan hệ
@@ -167,20 +169,6 @@ export default function Onboarding({ onDone }) {
 
                 {partnerMode === 'create' ? (
                   <>
-                    <label className="mb-1.5 block text-xs font-medium text-cocoa-500" htmlFor="partner">
-                      Tên người yêu
-                    </label>
-                    <input
-                      id="partner"
-                      className={inputBase}
-                      placeholder="Ví dụ: Minh"
-                      value={partnerName}
-                      onChange={(event) => setPartnerName(event.target.value)}
-                    />
-                    {touched && needsPartner && !partnerName.trim() && (
-                      <p className="mt-1.5 text-xs text-blush-500">Cần tên người ấy để đếm ngày yêu cùng nhau.</p>
-                    )}
-
                     <label
                       className="mb-1.5 mt-3 flex items-center gap-1.5 text-xs font-medium text-cocoa-500"
                       htmlFor="start"
@@ -219,9 +207,7 @@ export default function Onboarding({ onDone }) {
           </div>
 
           {errorMsg && (
-            <p className="mt-4 rounded-2xl bg-blush-50 px-4 py-3 text-xs leading-relaxed text-blush-600">
-              {errorMsg}
-            </p>
+            <p className="mt-4 rounded-2xl bg-blush-50 px-4 py-3 text-xs leading-relaxed text-blush-600">{errorMsg}</p>
           )}
 
           <button
@@ -234,7 +220,7 @@ export default function Onboarding({ onDone }) {
           </button>
 
           <p className="mt-3 text-center text-[11px] leading-relaxed text-cocoa-400">
-            Dữ liệu chỉ được lưu trên thiết bị của bạn. Không cần tài khoản, không cần backend.
+            Hồ sơ đồng bộ theo tài khoản. Khóa Gemini chỉ lưu trên thiết bị này.
           </p>
         </form>
       </div>

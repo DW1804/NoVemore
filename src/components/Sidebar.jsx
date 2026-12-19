@@ -23,7 +23,9 @@ export default function Sidebar({ groups, active, onChange, user, points }) {
               {user.status === 'partner' && user.partnerName ? ` & ${user.partnerName}` : ''}
             </p>
             <p className="truncate text-[11px] text-cocoa-400">
-              {user.status === 'partner' ? `${levelOf(points).emoji} ${levelOf(points).name}` : statusOf(user.status).label}
+              {user.status === 'partner'
+                ? `${levelOf(points).emoji} ${levelOf(points).name}`
+                : statusOf(user.status).label}
             </p>
           </div>
         </div>
@@ -65,7 +67,9 @@ export default function Sidebar({ groups, active, onChange, user, points }) {
                   >
                     <span
                       className={`grid h-8 w-8 shrink-0 place-items-center rounded-xl transition ${
-                        isActive ? 'bg-white text-blush-500 shadow-card' : 'bg-cream-100 text-cocoa-400 group-hover:bg-white'
+                        isActive
+                          ? 'bg-white text-blush-500 shadow-card'
+                          : 'bg-cream-100 text-cocoa-400 group-hover:bg-white'
                       }`}
                     >
                       <Icon className="h-4 w-4" strokeWidth={isActive ? 2.4 : 2} />
@@ -93,7 +97,7 @@ export default function Sidebar({ groups, active, onChange, user, points }) {
           <Sparkles className="h-3 w-3 text-lilac-400" /> NoVemore Phase 2
         </p>
         <p className="mt-1 text-[10.5px] leading-relaxed text-cocoa-400">
-          Tarot, Photobooth và Xếp hạng đã mở khoá. Dữ liệu lưu trên thiết bị của bạn.
+          Tarot, Photobooth và Xếp hạng đã mở khoá. Hồ sơ đồng bộ theo tài khoản.
         </p>
       </div>
     </aside>

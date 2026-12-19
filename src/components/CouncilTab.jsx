@@ -6,79 +6,73 @@ import PostCard from './council/PostCard.jsx';
 import CreatePostModal from './council/CreatePostModal.jsx';
 import PostDetailModal from './council/PostDetailModal.jsx';
 
-const SUBMIT_ERRORS = {
-  empty: 'Vui lòng nhập đầy đủ nội dung.',
-  duplicate: 'Bạn đã gửi nội dung này rồi.',
-  missing: 'Không tìm thấy bài viết để bình luận.',
-  storage: 'Không lưu được nội dung. Vui lòng thử lại.',
-};
-
 export default function CouncilTab({ onIntimacyChange }) {
   const [posts, setPosts] = useState([]);
   const [interactions, setInteractions] = useState({ likedPostIds: [], helpfulCommentIds: [] });
   const [selectedGroup, setSelectedGroup] = useState('all');
   const [selectedTag, setSelectedTag] = useState('all');
-  
+
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [activePostId, setActivePostId] = useState(null);
   const activePost = posts.find((post) => post.id === activePostId);
   const [toastMessage, setToastMessage] = useState(null);
 
-  useEffect(() => {
-    loadData();
-  }, []);
-
-  const loadData = () => {
-    setPosts(DataService.getCouncilPosts());
-    setInteractions(DataService.getCouncilInteractions());
-  };
-
-  const showToast = (msg) => {
-    setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 3500);
-  };
-
-  const handleSubmission = (result, successMessage) => {
-    if (!result.ok) {
-      showToast(SUBMIT_ERRORS[result.reason]);
-      return false;
+  const [busy, setBusy] = useState(false);
+  const lock = React.useRef(false);
+  async function refresh(action, message) {
+    if (lock.current) return false;
+    lock.current = true;
+    setBusy(true);
+    let saved = false;
+    try {
+      if (action) {
+        await action();
+        saved = true;
+        if (message) onIntimacyChange();
+      }
+      const rows = await DataService.getCouncilPosts();
+      setPosts(rows);
+      setInteractions({
+        likedPostIds: rows.filter((p) => p.liked).map((p) => p.id),
+        helpfulCommentIds: rows.flatMap((p) => p.comments.filter((c) => c.helpful).map((c) => c.id)),
+      });
+      setToastMessage(message);
+      return true;
+    } catch {
+      setToastMessage(saved ? 'Đã lưu. Hãy tải lại để xem thay đổi.' : 'Không thể kết nối. Vui lòng thử lại.');
+      return saved;
+    } finally {
+      lock.current = false;
+      setBusy(false);
     }
-    loadData();
-    onIntimacyChange?.(result.intimacy);
-    showToast(result.awarded > 0
-      ? `${successMessage} +${result.awarded} điểm thân thiết.`
-      : `${successMessage} Chưa lưu được điểm thân thiết.`);
-    return true;
-  };
-
-  const handleCreatePost = (postData) =>
-    handleSubmission(DataService.createCouncilPost(postData), 'Đã đăng bài!');
-
-  const handleLikePost = (postId) => {
-    const res = DataService.toggleLikePost(postId);
-    setPosts(res.posts);
-    setInteractions(DataService.getCouncilInteractions());
-  };
-
-  const handleToggleHelpful = (postId, commentId) => {
-    const res = DataService.toggleHelpfulComment(postId, commentId);
-    setPosts(res.posts);
-    setInteractions(DataService.getCouncilInteractions());
-    showToast(res.helpful ? '⭐ Đã đánh dấu hữu ích!' : 'Đã bỏ đánh dấu hữu ích');
-  };
-
-  const handleAddComment = (postId, commentData) =>
-    handleSubmission(DataService.addCouncilComment(postId, commentData), 'Đã gửi bình luận!');
-
+  }
+  useEffect(() => {
+    refresh();
+    const sync = () => refresh();
+    window.addEventListener('focus', sync);
+    return () => window.removeEventListener('focus', sync);
+  }, []);
+  useEffect(() => {
+    const t = setTimeout(() => setToastMessage(null), 3500);
+    return () => clearTimeout(t);
+  }, [toastMessage]);
+  const handleCreatePost = (data) => refresh(() => DataService.createCouncilPost(data), 'Đã đăng bài!');
+  const handleAddComment = (id, data) => refresh(() => DataService.addCouncilComment(id, data), 'Đã gửi bình luận!');
+  const handleLikePost = (id) => refresh(() => DataService.vote(id, interactions.likedPostIds.includes(id)));
+  const handleToggleHelpful = (_, id) =>
+    refresh(() => DataService.vote(id, interactions.helpfulCommentIds.includes(id), true));
   const filteredPosts = posts.filter((post) => {
     const matchGroup = selectedGroup === 'all' || post.group === selectedGroup;
     const matchTag = selectedTag === 'all' || (Array.isArray(post.tags) && post.tags.includes(selectedTag));
     return matchGroup && matchTag;
   });
   return (
-    <div className="max-w-4xl mx-auto px-4 py-6 space-y-6 pb-24">
+    <div inert={busy ? '' : undefined} aria-busy={busy} className="max-w-4xl mx-auto px-4 py-6 space-y-6 pb-24">
+      <button disabled={busy} onClick={() => refresh()}>
+        {busy ? 'Đang đồng bộ…' : 'Làm mới'}
+      </button>
       {toastMessage && (
-        <div className="fixed top-5 left-1/2 -translate-x-1/2 z-50 bg-rose-900/90 text-white px-5 py-3 rounded-2xl shadow-lg backdrop-blur-md flex items-center gap-2.5 text-sm font-medium animate-bounce">
+        <div className="fixed top-5 left-1/2 -translate-x-1/2 z-[120] bg-rose-900/90 text-white px-5 py-3 rounded-2xl shadow-lg backdrop-blur-md flex items-center gap-2.5 text-sm font-medium animate-bounce">
           <Sparkles className="w-4 h-4 text-rose-300" />
           <span>{toastMessage}</span>
         </div>
@@ -115,7 +109,9 @@ export default function CouncilTab({ onIntimacyChange }) {
               key={group.id}
               onClick={() => setSelectedGroup(group.id)}
               className={`px-4 py-2.5 rounded-2xl text-xs font-semibold whitespace-nowrap transition-all shadow-xs ${
-                isActive ? 'bg-stone-900 text-white shadow-md' : 'bg-white border border-stone-200 text-stone-700 hover:bg-stone-50'
+                isActive
+                  ? 'bg-stone-900 text-white shadow-md'
+                  : 'bg-white border border-stone-200 text-stone-700 hover:bg-stone-50'
               }`}
             >
               {group.name}
@@ -131,7 +127,9 @@ export default function CouncilTab({ onIntimacyChange }) {
         <button
           onClick={() => setSelectedTag('all')}
           className={`px-3 py-1.5 rounded-xl font-medium transition-all shrink-0 ${
-            selectedTag === 'all' ? 'bg-purple-100 text-purple-800 font-semibold' : 'bg-white border border-stone-200 text-stone-600 hover:bg-stone-50'
+            selectedTag === 'all'
+              ? 'bg-purple-100 text-purple-800 font-semibold'
+              : 'bg-white border border-stone-200 text-stone-600 hover:bg-stone-50'
           }`}
         >
           Tất cả tag
@@ -143,7 +141,9 @@ export default function CouncilTab({ onIntimacyChange }) {
               key={tag}
               onClick={() => setSelectedTag(tag)}
               className={`px-3 py-1.5 rounded-xl font-medium transition-all shrink-0 ${
-                isActive ? 'bg-purple-100 text-purple-800 font-semibold border border-purple-200' : 'bg-white border border-stone-200 text-stone-600 hover:bg-stone-50'
+                isActive
+                  ? 'bg-purple-100 text-purple-800 font-semibold border border-purple-200'
+                  : 'bg-white border border-stone-200 text-stone-600 hover:bg-stone-50'
               }`}
             >
               #{tag}
@@ -152,7 +152,9 @@ export default function CouncilTab({ onIntimacyChange }) {
         })}
       </div>
 
-      {filteredPosts.length > 0 ? (
+      {busy && !posts.length ? (
+        <p role="status">Đang tải bài viết…</p>
+      ) : filteredPosts.length > 0 ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           {filteredPosts.map((post) => (
             <PostCard
@@ -172,7 +174,8 @@ export default function CouncilTab({ onIntimacyChange }) {
           <div className="space-y-1">
             <h3 className="font-bold text-stone-900 text-lg">Chưa có bài viết nào</h3>
             <p className="text-stone-500 text-sm max-w-sm mx-auto">
-              Không tìm thấy câu hỏi hoặc chia sẻ nào phù hợp với bộ lọc hiện tại. Hãy là người đầu tiên khơi nguồn thảo luận!
+              Không tìm thấy câu hỏi hoặc chia sẻ nào phù hợp với bộ lọc hiện tại. Hãy là người đầu tiên khơi nguồn thảo
+              luận!
             </p>
           </div>
           <button
@@ -185,11 +188,7 @@ export default function CouncilTab({ onIntimacyChange }) {
         </div>
       )}
 
-      <CreatePostModal
-        isOpen={isCreateOpen}
-        onClose={() => setIsCreateOpen(false)}
-        onSubmit={handleCreatePost}
-      />
+      <CreatePostModal isOpen={isCreateOpen} onClose={() => setIsCreateOpen(false)} onSubmit={handleCreatePost} />
 
       <PostDetailModal
         isOpen={Boolean(activePost)}

@@ -1,47 +1,11 @@
 import { supabase } from '../lib/supabaseClient';
 
-import { INITIAL_COUNCIL_POSTS } from '../data/councilMockData.js';
-
-const NS = 'novemore.v2';
-
-
-const KEYS = {
-  user: `${NS}.user`,
-  checklist: `${NS}.checklist`,
-  intimacy: `${NS}.intimacy`,
-  settings: `${NS}.settings`,
-  tarot: `${NS}.tarot`,
-  photos: `${NS}.photos`,
-  councilPosts: `${NS}.council_posts`,
-  councilInteractions: `${NS}.council_interactions`,
-};
-
-const COUNCIL_POST_POINTS = 5;
-const COUNCIL_COMMENT_POINTS = 5;
-const ANONYMOUS_AUTHOR = 'Thành viên ẩn danh';
-const cleanText = (value) => String(value ?? '').trim();
-const comparableText = (value) => cleanText(value).normalize('NFC').replace(/\s+/g, ' ').toLocaleLowerCase('vi');
-
-
-const LEGACY_KEYS = ['novemore.v1.user', 'novemore.v1.checklist', 'novemore.v1.intimacy'];
-
+const KEYS = { settings: 'novemore.v2.settings' };
 const CHECK_POINTS = 5;
 const CARD_POINTS = 10;
 const TAROT_POINTS = 8;
 const PHOTO_POINTS = 10;
-const LOG_LIMIT = 40;
 const TAROT_HISTORY_LIMIT = 20;
-
-const uid = (prefix = 'i') =>
-  `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
-
-const DEFAULT_USER = {
-  name: '',
-  status: 'searching',
-  partnerName: '',
-  startDate: '',
-  onboarded: false,
-};
 
 const DEFAULT_SETTINGS = {
   geminiApiKey: '',
@@ -58,8 +22,6 @@ const DEFAULT_CHECKLIST_TEXT = [
   'Chọn một bài hát làm "bài hát của hai đứa"',
   'Nhắn cho nhau một lời cảm ơn trong ngày',
 ];
-
-const DEFAULT_INTIMACY = { points: 0, log: [] };
 
 function read(key, fallback) {
   try {
@@ -94,148 +56,135 @@ function drop(key) {
   }
 }
 
-function seedChecklist() {
-  return DEFAULT_CHECKLIST_TEXT.map((text) => ({
-    id: uid('task'),
-    text,
-    done: false,
-    createdAt: new Date().toISOString(),
-  }));
+async function query(request) {
+  const { data, error } = await request;
+  if (error) throw error;
+  return data;
 }
-
-function migrateLegacy() {
-  LEGACY_KEYS.forEach((legacyKey) => {
-    try {
-      const storage = window.localStorage;
-      const raw = storage.getItem(legacyKey);
-      if (raw === null) return;
-      const target = `${NS}.${legacyKey.split('.').pop()}`;
-      if (storage.getItem(target) !== null) return;
-      storage.setItem(target, raw);
-      // Preserve the v1 value unless the exact copy can be read back.
-      if (storage.getItem(target) === raw) drop(legacyKey);
-    } catch {
-      // Leave the legacy value available for a later migration attempt.
-    }
-  });
+async function me() {
+  const { data } = await supabase.auth.getSession();
+  if (!data.session) throw Error('Vui lòng đăng nhập lại');
+  return data.session.user.id;
 }
-
-function councilAuthor(anonymous) {
-  return anonymous === false ? DataService.getUser().name || ANONYMOUS_AUTHOR : ANONYMOUS_AUTHOR;
-}
-
-function councilAward(entry, points, reason) {
-  const previous = DataService.getIntimacy().points;
-  DataService.updateIntimacy(points, reason);
-  const intimacy = DataService.getIntimacy();
-  return { ok: true, entry, intimacy, awarded: intimacy.points - previous };
-}
-
-migrateLegacy();
-
 const DataService = {
-  getUser() {
-    return { ...DEFAULT_USER, ...read(KEYS.user, {}) };
+  profile(id) {
+    return query(supabase.from('profiles').select('*').eq('id', id).single());
   },
-
-  saveUser(patch) {
-    return write(KEYS.user, { ...DataService.getUser(), ...patch });
+  async snapshot(id) {
+    const profile = await this.profile(id);
+    const cid = profile.couple_id;
+    const couple = cid ? await query(supabase.from('couples').select('*').eq('id', cid).single()) : null;
+    const other = couple && (couple.partner_a_id === id ? couple.partner_b_id : couple.partner_a_id);
+    const [partner, items, history, stats] = await Promise.all([
+      other ? this.profile(other) : null,
+      cid
+        ? query(supabase.from('checklist_items').select('*').eq('couple_id', cid).order('created_at').order('id'))
+        : [],
+      this.getTarotHistory(id),
+      query(supabase.from('activity_counters').select('photo_strips_created,cards_completed').eq('user_id', id)),
+    ]);
+    return {
+      user: {
+        id,
+        name: profile.display_name || '',
+        avatarUrl: profile.avatar_url || '',
+        status: cid
+          ? 'partner'
+          : profile.relationship_status === 'complicated'
+            ? 'undefined'
+            : profile.relationship_status === 'single'
+              ? 'single'
+              : 'searching',
+        partnerName: partner?.display_name || '',
+        couple,
+        startDate: couple?.start_date || '',
+        onboarded: !!(cid || profile.relationship_status),
+      },
+      checklist: items.map((i) => ({ id: i.id, text: i.title, done: i.is_completed, completedBy: i.completed_by })),
+      intimacy: { points: couple?.intimacy_points || 0, log: [] },
+      tarotCount: history.length,
+      photoStats: { count: stats.reduce((n, r) => n + r.photo_strips_created, 0) },
+    };
   },
-
-  isOnboarded() {
-    return DataService.getUser().onboarded === true;
+  async saveUser(patch) {
+    const id = await me();
+    const values = {};
+    if (patch.name !== undefined) values.display_name = patch.name.trim();
+    if (patch.avatarUrl !== undefined) values.avatar_url = patch.avatarUrl.trim() || null;
+    if (patch.status)
+      values.relationship_status = {
+        partner: 'in_relationship',
+        undefined: 'complicated',
+        single: 'single',
+        searching: 'searching',
+      }[patch.status];
+    const profile = await query(supabase.from('profiles').update(values).eq('id', id).select().single());
+    if (profile.couple_id && patch.startDate)
+      await query(
+        supabase
+          .from('couples')
+          .update({ start_date: patch.startDate })
+          .eq('id', profile.couple_id)
+          .select('id')
+          .single(),
+      );
   },
-
-  getChecklist() {
-    const stored = read(KEYS.checklist, null);
-    if (!Array.isArray(stored)) return write(KEYS.checklist, seedChecklist());
-    return stored;
+  async addChecklistItem(cid, title) {
+    await query(
+      supabase.from('checklist_items').insert({ couple_id: cid, title: title.trim(), created_by: await me() }),
+    );
   },
-
-  saveChecklist(list) {
-    return write(KEYS.checklist, Array.isArray(list) ? list : []);
+  async toggleChecklistItem({ id, done }) {
+    await query(
+      supabase
+        .from('checklist_items')
+        .update({ is_completed: !done, completed_by: done ? null : await me() })
+        .eq('id', id)
+        .eq('is_completed', done)
+        .select('id')
+        .single(),
+    );
   },
-
-  addChecklistItem(text) {
-    const trimmed = String(text || '').trim();
-    if (!trimmed) return DataService.getChecklist();
-    const list = [
-      ...DataService.getChecklist(),
-      { id: uid('task'), text: trimmed, done: false, createdAt: new Date().toISOString() },
-    ];
-    return DataService.saveChecklist(list);
-  },
-
-  toggleChecklistItem(id) {
-    let delta = 0;
-    const list = DataService.getChecklist().map((item) => {
-      if (item.id !== id) return item;
-      const done = !item.done;
-      delta = done ? CHECK_POINTS : -CHECK_POINTS;
-      return { ...item, done, doneAt: done ? new Date().toISOString() : null };
-    });
-    DataService.saveChecklist(list);
-    return { checklist: list, delta };
-  },
-
   removeChecklistItem(id) {
-    const list = DataService.getChecklist().filter((item) => item.id !== id);
-    return DataService.saveChecklist(list);
+    return query(supabase.from('checklist_items').delete().eq('id', id).select('id').single());
   },
-
-  getIntimacy() {
-    const stored = read(KEYS.intimacy, DEFAULT_INTIMACY);
-    return {
-      points: Number(stored?.points) || 0,
-      log: Array.isArray(stored?.log) ? stored.log : [],
-    };
+  activity(kind) {
+    return query(supabase.rpc('record_activity', { kind }));
   },
-
-  updateIntimacy(delta, reason = '') {
-    const current = DataService.getIntimacy();
-    const points = Math.max(0, current.points + Number(delta || 0));
-    const applied = points - current.points;
-    const log = applied
-      ? [{ id: uid('log'), reason, delta: applied, at: new Date().toISOString() }, ...current.log].slice(
-          0,
-          LOG_LIMIT
-        )
-      : current.log;
-    return write(KEYS.intimacy, { points, log });
+  async getTarotHistory(id) {
+    id ??= await me();
+    return query(
+      supabase
+        .from('tarot_sessions')
+        .select('*')
+        .eq('user_id', id)
+        .order('created_at', { ascending: false })
+        .limit(TAROT_HISTORY_LIMIT),
+    );
   },
-
-  awardChecklist(points = CHECK_POINTS) {
-    return DataService.updateIntimacy(points, 'Hoàn thành một hoạt động trong checklist');
+  async addTarotSession(session, cid) {
+    await query(
+      supabase
+        .from('tarot_sessions')
+        .insert({
+          user_id: await me(),
+          couple_id: cid || null,
+          question: session.question,
+          spread_type: session.spread === 1 ? 'single' : 'three',
+          cards_json: session.cards,
+          reading_text: session.text,
+        }),
+    );
   },
-
-  awardCard(points = CARD_POINTS) {
-    return DataService.updateIntimacy(points, 'Hoàn thành một thẻ câu hỏi');
-  },
-
-  awardTarot(points = TAROT_POINTS) {
-    return DataService.updateIntimacy(points, 'Trải một lượt Tarot tình yêu');
-  },
-
-  awardPhoto(points = PHOTO_POINTS) {
-    return DataService.updateIntimacy(points, 'In một dải ảnh Photobooth');
-  },
-
-  getStats() {
-    const checklist = DataService.getChecklist();
-    return {
-      totalTasks: checklist.length,
-      doneTasks: checklist.filter((item) => item.done).length,
-      points: DataService.getIntimacy().points,
-    };
-  },
-
   getSettings() {
     const stored = read(KEYS.settings, {});
     return { ...DEFAULT_SETTINGS, ...stored };
   },
 
   saveSettings(patch) {
-    return write(KEYS.settings, { ...DataService.getSettings(), ...patch });
+    const settings = DataService.getSettings();
+    for (const key of Object.keys(DEFAULT_SETTINGS)) if (key in patch) settings[key] = patch[key];
+    return write(KEYS.settings, settings);
   },
 
   getApiKey() {
@@ -250,245 +199,44 @@ const DataService = {
     return DataService.saveSettings({ geminiApiKey: '', geminiModel: DEFAULT_SETTINGS.geminiModel });
   },
 
-  getTarotHistory() {
-    const stored = read(KEYS.tarot, []);
-    return Array.isArray(stored) ? stored : [];
-  },
-
-  addTarotSession(session) {
-    const entry = {
-      id: uid('tarot'),
-      at: new Date().toISOString(),
-      ...session,
-    };
-    const history = [entry, ...DataService.getTarotHistory()].slice(0, TAROT_HISTORY_LIMIT);
-    write(KEYS.tarot, history);
-    return entry;
-  },
-
-  clearTarotHistory() {
-    return write(KEYS.tarot, []);
-  },
-
-  getPhotoStats() {
-    const stored = read(KEYS.photos, { count: 0, lastAt: null });
-    return {
-      count: Number(stored?.count) || 0,
-      lastAt: stored?.lastAt || null,
-    };
-  },
-
-  addPhotoSession(session = {}) {
-    const current = DataService.getPhotoStats();
-    const next = {
-      count: current.count + 1,
-      lastAt: new Date().toISOString(),
-      frameId: session.frameId || null,
-      shots: Number(session.shots) || 0,
-    };
-    write(KEYS.photos, next);
-    return next;
-  },
-
   getCouncilPosts() {
-    const stored = read(KEYS.councilPosts, null);
-    if (!Array.isArray(stored)) {
-      return write(KEYS.councilPosts, INITIAL_COUNCIL_POSTS);
-    }
-    return stored;
+    return query(supabase.from('council_feed').select('*').order('createdAt', { ascending: false }));
   },
-
-  saveCouncilPosts(posts) {
-    return write(KEYS.councilPosts, Array.isArray(posts) ? posts : []);
-  },
-
-  getCouncilInteractions() {
-    const stored = read(KEYS.councilInteractions, null);
-    if (!stored || typeof stored !== 'object') {
-      const defaultInteractions = { likedPostIds: [], helpfulCommentIds: [] };
-      return write(KEYS.councilInteractions, defaultInteractions);
-    }
-    return {
-      likedPostIds: Array.isArray(stored.likedPostIds) ? stored.likedPostIds : [],
-      helpfulCommentIds: Array.isArray(stored.helpfulCommentIds) ? stored.helpfulCommentIds : [],
-    };
-  },
-
-  saveCouncilInteractions(interactions) {
-    return write(KEYS.councilInteractions, interactions);
-  },
-
-  createCouncilPost(postData = {}) {
-    const title = cleanText(postData.title);
-    const content = cleanText(postData.content);
-    if (!title || !content) return { ok: false, reason: 'empty' };
-
-    const posts = DataService.getCouncilPosts();
-    const duplicate = posts.some((post) =>
-      post.id?.startsWith('cpost_') && comparableText(post.title) === comparableText(title)
-      && comparableText(post.content) === comparableText(content)
-    );
-    if (duplicate) return { ok: false, reason: 'duplicate' };
-
-    const newPost = {
-      id: uid('cpost'),
-      group: postData.group || 'all',
-      tags: Array.isArray(postData.tags) ? postData.tags : [],
-      title,
-      content,
-      author: councilAuthor(postData.anonymous),
-      likesCount: 0,
-      helpfulCount: 0,
-      createdAt: new Date().toISOString(),
-      comments: [],
-    };
-    if (!writeStored(KEYS.councilPosts, [newPost, ...posts])) return { ok: false, reason: 'storage' };
-    return councilAward(newPost, COUNCIL_POST_POINTS, 'Tạo bài viết mới trong Góc Hội Đồng');
-  },
-
-  addCouncilComment(postId, commentData) {
-    const content = cleanText(typeof commentData === 'string' ? commentData : commentData?.content);
-    if (!content) return { ok: false, reason: 'empty' };
-
-    const posts = DataService.getCouncilPosts();
-    const postIndex = posts.findIndex((post) => post.id === postId);
-    if (postIndex === -1) return { ok: false, reason: 'missing' };
-    const post = posts[postIndex];
-    const comments = post.comments || [];
-    const duplicate = comments.some((comment) =>
-      comment.id?.startsWith('ccmt_') && comparableText(comment.content) === comparableText(content)
-    );
-    if (duplicate) return { ok: false, reason: 'duplicate' };
-
-    const newComment = {
-      id: uid('ccmt'),
-      author: councilAuthor(commentData?.anonymous),
-      content,
-      helpfulCount: 0,
-      createdAt: new Date().toISOString(),
-    };
-    const updatedPosts = [...posts];
-    updatedPosts[postIndex] = { ...post, comments: [...comments, newComment] };
-    if (!writeStored(KEYS.councilPosts, updatedPosts)) return { ok: false, reason: 'storage' };
-    return councilAward(newComment, COUNCIL_COMMENT_POINTS, 'Gửi bình luận trong Góc Hội Đồng');
-  },
-
-  toggleLikePost(postId) {
-    const posts = DataService.getCouncilPosts();
-    const interactions = DataService.getCouncilInteractions();
-    const likedSet = new Set(interactions.likedPostIds);
-    const isLiked = likedSet.has(postId);
-
-    if (isLiked) {
-      likedSet.delete(postId);
-    } else {
-      likedSet.add(postId);
-    }
-
-    const updatedPosts = posts.map((post) => {
-      if (post.id !== postId) return post;
-      const currentLikes = Number(post.likesCount) || 0;
-      const likesCount = isLiked ? Math.max(0, currentLikes - 1) : currentLikes + 1;
-      return { ...post, likesCount };
-    });
-
-    DataService.saveCouncilPosts(updatedPosts);
-    DataService.saveCouncilInteractions({
-      ...interactions,
-      likedPostIds: Array.from(likedSet),
-    });
-
-    return { liked: !isLiked, posts: updatedPosts };
-  },
-
-  toggleHelpfulComment(postId, commentId) {
-    const posts = DataService.getCouncilPosts();
-    const interactions = DataService.getCouncilInteractions();
-    const helpfulSet = new Set(interactions.helpfulCommentIds);
-    const isHelpful = helpfulSet.has(commentId);
-
-    if (isHelpful) {
-      helpfulSet.delete(commentId);
-    } else {
-      helpfulSet.add(commentId);
-    }
-
-    const updatedPosts = posts.map((post) => {
-      if (post.id !== postId) return post;
-      const comments = (post.comments || []).map((cmt) => {
-        if (cmt.id !== commentId) return cmt;
-        const currentHelpful = Number(cmt.helpfulCount) || 0;
-        const helpfulCount = isHelpful ? Math.max(0, currentHelpful - 1) : currentHelpful + 1;
-        return { ...cmt, helpfulCount };
-      });
-      return { ...post, comments };
-    });
-
-    DataService.saveCouncilPosts(updatedPosts);
-    DataService.saveCouncilInteractions({
-      ...interactions,
-      helpfulCommentIds: Array.from(helpfulSet),
-    });
-
-    return { helpful: !isHelpful, posts: updatedPosts };
-  },
-  // ============================================================================
-  // PHASE 4: SUPABASE COUPLE PAIRING & INVITE CODE METHODS
-  // ============================================================================
-
-  async createPendingCouple(startDate) {
-    try {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return { ok: false, reason: 'unauthenticated', message: 'Bạn chưa đăng nhập.' };
-
-      // 1. Generate 6-char code (A-Z, 0-9 excluding O/0/I/1)
-      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-      let inviteCode = '';
-      for (let i = 0; i < 6; i++) {
-        inviteCode += chars.charAt(Math.floor(Math.random() * chars.length));
-      }
-
-      // 2. Insert into couples table
-      const { data: coupleData, error: coupleError } = await supabase
-        .from('couples')
+  async createCouncilPost({ group, tags, title, content, anonymous }) {
+    await query(
+      supabase
+        .from('council_posts')
         .insert({
-          partner_a_id: user.id,
-          invite_code: inviteCode,
-          start_date: startDate || new Date().toISOString().split('T')[0],
-          status: 'pending',
-          intimacy_points: 0,
-        })
-        .select()
-        .single();
-
-      if (coupleError) throw coupleError;
-
-      // 3. Update caller profile with couple_id
-      const { error: profileError } = await supabase
-        .from('profiles')
-        .update({
-          couple_id: coupleData.id,
-          relationship_status: 'in_relationship',
-        })
-        .eq('id', user.id);
-
-      if (profileError) throw profileError;
-
-      // Also update local storage user state
-      const currentUser = DataService.getUser();
-      DataService.saveUser({
-        ...currentUser,
-        status: 'partner',
-        startDate: coupleData.start_date,
-      });
-
-      return { ok: true, couple: coupleData, inviteCode };
-    } catch (error) {
-      console.error('createPendingCouple error:', error);
-      return { ok: false, message: error.message || 'Không thể tạo mã mời.' };
-    }
+          author_id: await me(),
+          group_category: group,
+          topic_tag: tags.join('|'),
+          title,
+          content,
+          is_anonymous: anonymous,
+        }),
+    );
   },
-
+  async addCouncilComment(post_id, { content, anonymous }) {
+    await query(
+      supabase.from('council_comments').insert({ author_id: await me(), post_id, content, is_anonymous: anonymous }),
+    );
+  },
+  async vote(id, active, helpful = false) {
+    const row = { user_id: await me(), [helpful ? 'comment_id' : 'post_id']: id };
+    const table = supabase.from(helpful ? 'council_helpful' : 'council_likes');
+    await query(active ? table.delete().match(row) : table.insert(row));
+  },
+  getLeaderboard() {
+    return query(
+      supabase.from('leaderboard_view').select('*').order('total_score', { ascending: false }).order('couple_id'),
+    );
+  },
+  async createPendingCouple(startDate) {
+    const { data, error } = await supabase.rpc('create_pending_couple', { started: startDate });
+    return error
+      ? { ok: false, message: 'Không tạo được mã. Hãy tải lại và thử lại.' }
+      : { ok: true, couple: data, inviteCode: data.invite_code };
+  },
   async joinCoupleByCode(code) {
     try {
       const cleanCode = String(code || '').trim();
@@ -512,12 +260,6 @@ const DataService = {
       }
 
       // Refresh local user state
-      const currentUser = DataService.getUser();
-      DataService.saveUser({
-        ...currentUser,
-        status: 'partner',
-      });
-
       return { ok: true, data };
     } catch (error) {
       console.error('joinCoupleByCode error:', error);
@@ -533,14 +275,6 @@ const DataService = {
       }
 
       // Reset local user relationship status
-      const currentUser = DataService.getUser();
-      DataService.saveUser({
-        ...currentUser,
-        status: 'single',
-        partnerName: '',
-        startDate: '',
-      });
-
       return { ok: true, data };
     } catch (error) {
       console.error('unpairCouple error:', error);
@@ -548,21 +282,12 @@ const DataService = {
     }
   },
 
-
   resetAll() {
     Object.values(KEYS).forEach(drop);
-    LEGACY_KEYS.forEach(drop);
+
     return true;
   },
 };
 
-
-export {
-  CHECK_POINTS,
-  CARD_POINTS,
-  TAROT_POINTS,
-  PHOTO_POINTS,
-  DEFAULT_CHECKLIST_TEXT,
-  DEFAULT_SETTINGS,
-};
+export { CHECK_POINTS, CARD_POINTS, TAROT_POINTS, PHOTO_POINTS, DEFAULT_CHECKLIST_TEXT, DEFAULT_SETTINGS };
 export default DataService;

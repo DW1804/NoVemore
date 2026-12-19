@@ -1,7 +1,16 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Camera, Compass, Heart, Moon, MessageSquareHeart, Settings as SettingsIcon, Sparkles, Trophy } from 'lucide-react';
+import { useRef, useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  Camera,
+  Compass,
+  Heart,
+  Moon,
+  MessageSquareHeart,
+  Settings as SettingsIcon,
+  Sparkles,
+  Trophy,
+} from 'lucide-react';
 
-import DataService, { PHOTO_POINTS, TAROT_POINTS } from './services/DataService';
+import DataService from './services/DataService';
 import { isCouple, statusOf } from './lib/constants';
 import { daysTogether } from './lib/milestones';
 import BackgroundDecor from './components/BackgroundDecor';
@@ -32,22 +41,37 @@ const TAB_META = {
   settings: { id: 'settings', label: 'Cài đặt', short: 'Cài đặt', icon: SettingsIcon },
 };
 
-
 const FEATURE_TABS = ['tarot', 'photobooth', 'leaderboard'];
 
+import { AuthProvider, useAuth } from './contexts/AuthContext';
+import AuthScreen from './components/AuthScreen';
 export default function App() {
-  const [user, setUser] = useState(() => DataService.getUser());
-  const [checklist, setChecklist] = useState(() => DataService.getChecklist());
-  const [intimacy, setIntimacy] = useState(() => DataService.getIntimacy());
+  return (
+    <AuthProvider>
+      <Gate />
+    </AuthProvider>
+  );
+}
+function Gate() {
+  const { authLoading, user } = useAuth();
+  if (authLoading) return <p>Đang đăng nhập…</p>;
+  return user ? <Workspace key={user.id} id={user.id} /> : <AuthScreen />;
+}
+function Workspace({ id }) {
+  const { signOut } = useAuth();
+  const [data, setData] = useState(null);
+  const [failed, setFailed] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [pair, setPair] = useState(false);
+  const lock = useRef(false);
+  const version = useRef(0);
+  const { user, checklist, intimacy, tarotCount, photoStats } = data || { user: {} };
   const [settings, setSettings] = useState(() => DataService.getSettings());
-  const [tarotCount, setTarotCount] = useState(() => DataService.getTarotHistory().length);
-  const [photoStats, setPhotoStats] = useState(() => DataService.getPhotoStats());
   const [toast, setToast] = useState(null);
   const [anniversaryOpen, setAnniversaryOpen] = useState(false);
 
   const couple = isCouple(user.status);
-  const [tab, setTab] = useState(() => (isCouple(DataService.getUser().status) ? 'couple' : 'play'));
-
+  const [tab, setTab] = useState(null);
   const groups = useMemo(() => {
     const primary = couple ? [TAB_META.couple, TAB_META.play, TAB_META.council] : [TAB_META.play, TAB_META.council];
     return [
@@ -58,10 +82,13 @@ export default function App() {
   }, [couple]);
 
   const mobileTabs = useMemo(
-    () => (couple ? ['couple', 'play', 'council', 'discover', 'settings'] : ['play', 'council', 'discover', 'settings']).map((id) => TAB_META[id]),
-    [couple]
+    () =>
+      (couple
+        ? ['couple', 'play', 'council', 'discover', 'settings']
+        : ['play', 'council', 'discover', 'settings']
+      ).map((id) => TAB_META[id]),
+    [couple],
   );
-
 
   useEffect(() => {
     if (!couple && tab === 'couple') setTab('play');
@@ -71,69 +98,81 @@ export default function App() {
     setToast({ id: Date.now(), message, tone });
   }, []);
 
-  const handleOnboard = (data) => {
-    const saved = DataService.saveUser({ ...data, onboarded: true });
-    setUser(saved);
-    setTab(isCouple(saved.status) ? 'couple' : 'play');
-    notify(`Chào ${saved.name}, mình bắt đầu nhé!`);
-  };
-
-  const handleToggleTask = (id) => {
-    const { checklist: nextList, delta } = DataService.toggleChecklistItem(id);
-    setChecklist(nextList);
-    if (delta !== 0) {
-      setIntimacy(DataService.updateIntimacy(delta, delta > 0 ? 'Hoàn thành một hoạt động' : 'Bỏ hoàn thành hoạt động'));
-      if (delta > 0) notify(`+${delta} điểm thân thiết`);
+  const reload = useCallback(async () => {
+    const n = ++version.current;
+    setFailed(false);
+    try {
+      const next = await DataService.snapshot(id);
+      if (n !== version.current) return;
+      setData(next);
+      setTab((t) => t ?? (next.user.couple ? 'couple' : 'play'));
+    } catch {
+      if (n === version.current) {
+        setFailed(true);
+        notify('Không tải được dữ liệu. Hãy kiểm tra kết nối.', 'error');
+      }
     }
+  }, [id, notify]);
+  useEffect(() => {
+    reload();
+    const sync = () => {
+      if (!document.hidden && !lock.current) reload();
+    };
+    window.addEventListener('focus', sync);
+    const timer = setInterval(sync, 15000);
+    return () => {
+      version.current++;
+      clearInterval(timer);
+      window.removeEventListener('focus', sync);
+    };
+  }, [reload]);
+  const run = useCallback(
+    async (action, message) => {
+      if (lock.current) return false;
+      lock.current = true;
+      setBusy(true);
+      version.current++;
+      try {
+        await action();
+        notify(message);
+        await reload();
+        return true;
+      } catch {
+        notify('Không thể lưu. Kiểm tra kết nối và thử lại.', 'error');
+        await reload();
+        return false;
+      } finally {
+        lock.current = false;
+        setBusy(false);
+      }
+    },
+    [notify, reload],
+  );
+  const handleUnpaired = () => {
+    // Drop the previous couple before waiting for the new snapshot.
+    setData(null);
+    setAnniversaryOpen(false);
+    return reload();
   };
 
-  const handleAddTask = (text) => {
-    setChecklist(DataService.addChecklistItem(text));
-    notify('Đã thêm một việc cho hai đứa');
+  const handleOnboard = async (patch) => {
+    if (await run(() => DataService.saveUser(patch), 'Đã lưu hồ sơ')) {
+      setPair(false);
+      setTab(patch.status === 'partner' ? 'couple' : 'play');
+    } else setPair(false);
   };
-
-  const handleRemoveTask = (id) => {
-    setChecklist(DataService.removeChecklistItem(id));
-    notify('Đã xoá hoạt động', 'info');
-  };
-
-  const handleCardDone = () => {
-    setIntimacy(DataService.awardCard());
-    notify('+10 điểm thân thiết, hai bạn giỏi quá');
-  };
-
-  const handleTarotAward = useCallback(() => {
-    setIntimacy(DataService.awardTarot());
-    notify(`+${TAROT_POINTS} điểm thân thiết từ lượt Tarot`);
-  }, [notify]);
-
-  const handleTarotSession = useCallback((session) => {
-    DataService.addTarotSession(session);
-    setTarotCount(DataService.getTarotHistory().length);
-  }, []);
-
-  const handlePhotoAward = useCallback(() => {
-    setIntimacy(DataService.awardPhoto());
-    notify(`+${PHOTO_POINTS} điểm thân thiết cho dải ảnh mới`);
-  }, [notify]);
-
-  const handleStripDone = useCallback((session) => {
-    DataService.addPhotoSession(session);
-    setPhotoStats(DataService.getPhotoStats());
-  }, []);
-
-  const handleSaveProfile = (patch) => {
-    const saved = DataService.saveUser(patch);
-    setUser(saved);
-    notify('Đã lưu thay đổi');
-  };
-
-  const handleQuickStatus = (status) => {
-    const saved = DataService.saveUser({ status });
-    setUser(saved);
-    notify(`Đã chuyển sang "${statusOf(status).label}"`, 'info');
-  };
-
+  const handleToggleTask = (id) =>
+    run(() => DataService.toggleChecklistItem(checklist.find((i) => i.id === id)), 'Đã cập nhật hoạt động');
+  const handleAddTask = (text) => run(() => DataService.addChecklistItem(user.couple.id, text), 'Đã thêm hoạt động');
+  const handleRemoveTask = (id) => run(() => DataService.removeChecklistItem(id), 'Đã xoá hoạt động');
+  const handleCardDone = useCallback(() => run(() => DataService.activity('card'), 'Đã ghi nhận thẻ bài'), [run]);
+  const handleStripDone = useCallback(() => run(() => DataService.activity('photo'), 'Đã ghi nhận dải ảnh'), [run]);
+  const handleTarotSession = useCallback(
+    (session) => run(() => DataService.addTarotSession(session, user.couple?.id), 'Đã lưu phiên Tarot'),
+    [run, user.couple?.id],
+  );
+  const handleSaveProfile = (patch) => run(() => DataService.saveUser(patch), 'Đã lưu thay đổi');
+  const handleQuickStatus = (status) => (status === 'partner' ? setPair(true) : handleSaveProfile({ status }));
   const handleSaveSettings = useCallback((patch) => {
     setSettings(DataService.saveSettings(patch));
   }, []);
@@ -145,142 +184,174 @@ export default function App() {
 
   const handleReset = () => {
     DataService.resetAll();
-    setUser(DataService.getUser());
-    setChecklist(DataService.getChecklist());
-    setIntimacy(DataService.getIntimacy());
     setSettings(DataService.getSettings());
-    setTarotCount(0);
-    setPhotoStats(DataService.getPhotoStats());
-    notify('Đã đặt lại toàn bộ dữ liệu thử nghiệm', 'info');
+    notify('Đã đặt lại cài đặt máy');
   };
-
-  if (!user.onboarded) {
+  const feedback = <Toast toast={toast} onClose={() => setToast(null)} />;
+  const logout = (
+    <button
+      className="p-3 text-sm text-cocoa-500"
+      onClick={() => signOut().catch(() => notify('Không thể đăng xuất', 'error'))}
+    >
+      Đăng xuất
+    </button>
+  );
+  if (!data)
+    return (
+      <div className="p-10 text-center">
+        {failed ? (
+          <>
+            <p role="alert">Không tải được dữ liệu mới. Hãy kiểm tra kết nối.</p>
+            <button type="button" className="mt-3 rounded-xl bg-blush-600 px-4 py-2 text-white" onClick={reload}>
+              Thử lại
+            </button>
+          </>
+        ) : (
+          <p role="status">Đang tải…</p>
+        )}
+        {logout}
+        {feedback}
+      </div>
+    );
+  if (!user.onboarded || pair)
     return (
       <>
         <BackgroundDecor />
-        <Onboarding onDone={handleOnboard} />
+        <Onboarding pairing={pair} initialName={user.name} onDone={handleOnboard} />
+        {pair && (
+          <button className="fixed top-4 left-4" onClick={() => setPair(false)}>
+            Quay lại
+          </button>
+        )}
+        {logout}
+        {feedback}
       </>
     );
-  }
-
   const days = daysTogether(user.startDate);
   const doneTasks = checklist.filter((item) => item.done).length;
   const mobileActive = FEATURE_TABS.includes(tab) ? 'discover' : tab;
   const goDiscover = () => setTab('discover');
 
   return (
-    <div className="relative min-h-screen">
-      <BackgroundDecor />
+    <div inert={busy ? '' : undefined} aria-busy={busy}>
+      <div className="relative min-h-screen">
+        <BackgroundDecor />
 
-      <Sidebar groups={groups} active={tab} onChange={setTab} user={user} points={intimacy.points} />
+        <Sidebar groups={groups} active={tab} onChange={setTab} user={user} points={intimacy.points} />
 
-      <div className="md:pl-[264px]">
-        <header className="sticky top-0 z-20 border-b border-white/60 bg-cream/85 backdrop-blur-xl md:hidden">
-          <div className="flex items-center justify-between gap-3 px-4 py-2.5">
-            <Brand compact />
-            {couple ? (
-              <span className="flex items-center gap-1 rounded-full bg-white/80 px-3 py-1.5 text-[11.5px] font-semibold text-blush-500 shadow-card ring-1 ring-white">
-                <Heart className="h-3 w-3" fill="currentColor" strokeWidth={0} />
-                {days} ngày
-              </span>
-            ) : (
-              <span className="flex items-center gap-1 rounded-full bg-white/80 px-3 py-1.5 text-[11.5px] font-semibold text-lilac-500 shadow-card ring-1 ring-white">
-                {statusOf(user.status).emoji} {statusOf(user.status).label}
-              </span>
-            )}
-          </div>
-        </header>
-
-        <main className="mx-auto w-full max-w-5xl px-4 pb-28 pt-5 md:max-w-[1020px] md:px-8 md:pb-12 md:pt-8">
-          {tab === 'couple' && couple && (
-            <div className="mb-4">
-              <p className="text-[11.5px] font-semibold uppercase tracking-[0.14em] text-blush-400">
-                Không gian của hai đứa
-              </p>
-              <h1 className="font-display text-xl font-bold text-cocoa-800">
-                Chào {user.name}
-                {user.partnerName ? ` & ${user.partnerName}` : ''} 👋
-              </h1>
+        <div className="md:pl-[264px]">
+          <header className="sticky top-0 z-20 border-b border-white/60 bg-cream/85 backdrop-blur-xl md:hidden">
+            <div className="flex items-center justify-between gap-3 px-4 py-2.5">
+              <Brand compact />
+              {couple ? (
+                <span className="flex items-center gap-1 rounded-full bg-white/80 px-3 py-1.5 text-[11.5px] font-semibold text-blush-500 shadow-card ring-1 ring-white">
+                  <Heart className="h-3 w-3" fill="currentColor" strokeWidth={0} />
+                  {days} ngày
+                </span>
+              ) : (
+                <span className="flex items-center gap-1 rounded-full bg-white/80 px-3 py-1.5 text-[11.5px] font-semibold text-lilac-500 shadow-card ring-1 ring-white">
+                  {statusOf(user.status).emoji} {statusOf(user.status).label}
+                </span>
+              )}
             </div>
-          )}
+          </header>
 
-          <div key={tab} className="animate-fade-up">
+          <main className="mx-auto w-full max-w-5xl px-4 pb-28 pt-5 md:max-w-[1020px] md:px-8 md:pb-12 md:pt-8">
             {tab === 'couple' && couple && (
-              <CoupleTab
-                user={user}
-                checklist={checklist}
-                intimacy={intimacy}
-                onToggle={handleToggleTask}
-                onAdd={handleAddTask}
-                onRemove={handleRemoveTask}
-                onPreviewAnniversary={() => setAnniversaryOpen(true)}
-                onGoSettings={() => setTab('settings')}
-              />
+              <div className="mb-4">
+                <p className="text-[11.5px] font-semibold uppercase tracking-[0.14em] text-blush-400">
+                  Không gian của hai đứa
+                </p>
+                <h1 className="font-display text-xl font-bold text-cocoa-800">
+                  Chào {user.name}
+                  {user.partnerName ? ` & ${user.partnerName}` : ''} 👋
+                </h1>
+              </div>
             )}
 
-            {tab === 'play' && <PlayTab user={user} onCardDone={handleCardDone} />}
+            <div key={tab} className="animate-fade-up">
+              {tab === 'couple' && couple && (
+                <CoupleTab
+                  user={user}
+                  checklist={checklist}
+                  intimacy={intimacy}
+                  onToggle={handleToggleTask}
+                  onAdd={handleAddTask}
+                  onRemove={handleRemoveTask}
+                  onPreviewAnniversary={() => setAnniversaryOpen(true)}
+                  onGoSettings={() => setTab('settings')}
+                />
+              )}
 
-            {tab === 'council' && <CouncilTab onIntimacyChange={setIntimacy} />}
+              {tab === 'play' && <PlayTab user={user} onCardDone={handleCardDone} />}
 
+              {tab === 'council' && <CouncilTab onIntimacyChange={reload} />}
 
-            {tab === 'tarot' && (
-              <TarotTab
-                user={user}
-                apiKey={settings.geminiApiKey}
-                model={settings.geminiModel}
-                onAward={handleTarotAward}
-                onSession={handleTarotSession}
-                onOpenSettings={() => setTab('settings')}
-                onBack={goDiscover}
-              />
-            )}
+              {tab === 'tarot' && (
+                <TarotTab
+                  user={user}
+                  apiKey={settings.geminiApiKey}
+                  model={settings.geminiModel}
 
-            {tab === 'photobooth' && (
-              <PhotoboothTab
-                settings={settings}
-                onSaveSettings={handleSaveSettings}
-                onAward={handlePhotoAward}
-                onStripDone={handleStripDone}
-                notify={notify}
-                onBack={goDiscover}
-              />
-            )}
+                  onSession={handleTarotSession}
+                  onOpenSettings={() => setTab('settings')}
+                  onBack={goDiscover}
+                />
+              )}
 
-            {tab === 'leaderboard' && (
-              <LeaderboardTab
-                user={user}
-                points={intimacy.points}
-                doneTasks={doneTasks}
-                onOpenSettings={() => setTab('settings')}
-                onBack={goDiscover}
-              />
-            )}
+              {tab === 'photobooth' && (
+                <PhotoboothTab
+                  settings={settings}
+                  onSaveSettings={handleSaveSettings}
 
-            {tab === 'discover' && <DiscoverTab onOpen={setTab} />}
+                  onStripDone={handleStripDone}
+                  notify={notify}
+                  onBack={goDiscover}
+                />
+              )}
 
-            {tab === 'settings' && (
-              <SettingsTab
-                user={user}
-                intimacy={intimacy}
-                checklist={checklist}
-                settings={settings}
-                tarotCount={tarotCount}
-                photoCount={photoStats.count}
-                onSaveProfile={handleSaveProfile}
-                onQuickStatus={handleQuickStatus}
-                onSaveSettings={handleSaveSettings}
-                onClearApiKey={handleClearApiKey}
-                onReset={handleReset}
-                notify={notify}
-              />
-            )}
-          </div>
-        </main>
+              {tab === 'leaderboard' && (
+                <LeaderboardTab
+                  notify={notify}
+                  user={user}
+                  points={intimacy.points}
+                  doneTasks={doneTasks}
+                  onOpenSettings={() => setTab('settings')}
+                  onBack={goDiscover}
+                />
+              )}
+
+              {tab === 'discover' && <DiscoverTab onOpen={setTab} />}
+
+              {tab === 'settings' && (
+                <>
+                  {logout}
+                  <SettingsTab
+                    user={user}
+                    intimacy={intimacy}
+                    checklist={checklist}
+                    settings={settings}
+                    tarotCount={tarotCount}
+                    photoCount={photoStats.count}
+                    onSaveProfile={handleSaveProfile}
+                    onQuickStatus={handleQuickStatus}
+                    onSaveSettings={handleSaveSettings}
+                    onClearApiKey={handleClearApiKey}
+                    onReset={handleReset}
+                    onUnpaired={handleUnpaired}
+                    notify={notify}
+                  />
+                </>
+              )}
+            </div>
+          </main>
+        </div>
+
+        <BottomNav tabs={mobileTabs} active={mobileActive} onChange={setTab} />
+        <Toast toast={toast} onClose={() => setToast(null)} />
+        {anniversaryOpen && couple && <AnniversaryModal user={user} onClose={() => setAnniversaryOpen(false)} />}
       </div>
-
-      <BottomNav tabs={mobileTabs} active={mobileActive} onChange={setTab} />
-      <Toast toast={toast} onClose={() => setToast(null)} />
-      {anniversaryOpen && couple && <AnniversaryModal user={user} onClose={() => setAnniversaryOpen(false)} />}
+      {busy && <p className="fixed top-1 left-1/2 z-50 bg-white p-2">Đang lưu…</p>}
     </div>
   );
 }

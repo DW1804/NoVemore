@@ -56,7 +56,7 @@ const errorMessage = (error) => {
   return `Không mở được camera${error?.message ? ` (${error.message})` : ''}. Hãy thử tải ảnh từ máy lên.`;
 };
 
-export default function PhotoboothTab({ settings, onSaveSettings, onAward, onStripDone, notify, onBack }) {
+export default function PhotoboothTab({ settings, onSaveSettings, onStripDone, notify, onBack }) {
   const frameId = settings.frameId || 'pastel';
   const poseGuide = settings.poseGuide !== false;
 
@@ -150,7 +150,7 @@ export default function PhotoboothTab({ settings, onSaveSettings, onAward, onStr
           } catch (error) {
             return null;
           }
-        })
+        }),
       );
 
       if (cancelled) return;
@@ -166,11 +166,11 @@ export default function PhotoboothTab({ settings, onSaveSettings, onAward, onStr
   useEffect(() => {
     if (complete && !awardedRef.current) {
       awardedRef.current = true;
-      onAward();
+
       onStripDone({ frameId, shots: SHOTS });
     }
     if (!complete) awardedRef.current = false;
-  }, [complete, frameId, onAward, onStripDone]);
+  }, [complete, frameId, onStripDone]);
 
   const nextSlot = shots.findIndex((shot) => !shot);
 
@@ -352,7 +352,16 @@ export default function PhotoboothTab({ settings, onSaveSettings, onAward, onStr
                   stroke="rgba(255,255,255,0.8)"
                   strokeWidth="1.2"
                 />
-                <rect x="8" y="8" width="384" height="284" rx="16" fill="none" stroke="rgba(255,255,255,0.4)" strokeWidth="1.5" />
+                <rect
+                  x="8"
+                  y="8"
+                  width="384"
+                  height="284"
+                  rx="16"
+                  fill="none"
+                  stroke="rgba(255,255,255,0.4)"
+                  strokeWidth="1.5"
+                />
               </svg>
             )}
 
@@ -528,8 +537,8 @@ export default function PhotoboothTab({ settings, onSaveSettings, onAward, onStr
 
             <p className="mt-2.5 flex items-start gap-1.5 text-[10.5px] leading-relaxed text-cocoa-400">
               <Sparkles className="mt-0.5 h-3 w-3 shrink-0 text-blush-300" />
-              Hoàn thành dải 3 khung sẽ được cộng 10 điểm thân thiết. Ảnh chỉ nằm trong bộ nhớ trình duyệt, không tải
-              lên máy chủ nào.
+              Cặp đôi hoàn thành dải 3 khung sẽ được cộng 10 điểm thân thiết. Ảnh chỉ nằm trong bộ nhớ trình duyệt,
+              không tải lên máy chủ nào.
             </p>
           </section>
 
