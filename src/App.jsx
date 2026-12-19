@@ -100,11 +100,11 @@ function Workspace({ id }) {
 
   const reload = useCallback(async () => {
     const n = ++version.current;
+    setFailed(false);
     try {
       const next = await DataService.snapshot(id);
       if (n !== version.current) return;
       setData(next);
-      setFailed(false);
       setTab((t) => t ?? (next.user.couple ? 'couple' : 'play'));
     } catch {
       if (n === version.current) {
@@ -148,6 +148,13 @@ function Workspace({ id }) {
     },
     [notify, reload],
   );
+  const handleUnpaired = () => {
+    // Drop the previous couple before waiting for the new snapshot.
+    setData(null);
+    setAnniversaryOpen(false);
+    return reload();
+  };
+
   const handleOnboard = async (patch) => {
     if (await run(() => DataService.saveUser(patch), 'Đã lưu hồ sơ')) {
       setPair(false);
@@ -192,7 +199,16 @@ function Workspace({ id }) {
   if (!data)
     return (
       <div className="p-10 text-center">
-        {failed ? <button onClick={reload}>Không tải được dữ liệu. Thử lại</button> : 'Đang tải…'}
+        {failed ? (
+          <>
+            <p role="alert">Không tải được dữ liệu mới. Hãy kiểm tra kết nối.</p>
+            <button type="button" className="mt-3 rounded-xl bg-blush-600 px-4 py-2 text-white" onClick={reload}>
+              Thử lại
+            </button>
+          </>
+        ) : (
+          <p role="status">Đang tải…</p>
+        )}
         {logout}
         {feedback}
       </div>
@@ -322,7 +338,7 @@ function Workspace({ id }) {
                     onSaveSettings={handleSaveSettings}
                     onClearApiKey={handleClearApiKey}
                     onReset={handleReset}
-                    onUnpaired={reload}
+                    onUnpaired={handleUnpaired}
                     notify={notify}
                   />
                 </>
