@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import DataService from '../services/DataService';
+
 import { ArrowRight, CalendarDays, Check, Heart, Sparkles, User } from 'lucide-react';
 import Brand from './Brand';
 import { STATUSES } from '../lib/constants';
@@ -10,24 +12,53 @@ const inputBase =
 export default function Onboarding({ onDone }) {
   const [name, setName] = useState('');
   const [status, setStatus] = useState('searching');
+  const [partnerMode, setPartnerMode] = useState('create'); // 'create' | 'join'
   const [partnerName, setPartnerName] = useState('');
   const [startDate, setStartDate] = useState(todayISO());
+  const [inviteCode, setInviteCode] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
   const [touched, setTouched] = useState(false);
 
   const needsPartner = status === 'partner';
-  const valid = name.trim().length > 0 && (!needsPartner || (partnerName.trim().length > 0 && startDate));
+  const valid = name.trim().length > 0 && (!needsPartner || (partnerMode === 'create' ? (partnerName.trim().length > 0 && startDate) : inviteCode.trim().length === 6));
 
-  const submit = (event) => {
+  const submit = async (event) => {
     event.preventDefault();
     setTouched(true);
+    setErrorMsg('');
     if (!valid) return;
-    onDone({
-      name: name.trim(),
-      status,
-      partnerName: needsPartner ? partnerName.trim() : '',
-      startDate: needsPartner ? startDate : '',
-      onboarded: true,
-    });
+
+    setLoading(true);
+    try {
+      if (needsPartner && partnerMode === 'join') {
+        const res = await DataService.joinCoupleByCode(inviteCode.trim());
+        if (!res.ok) {
+          setErrorMsg(res.message || 'Mã mời không hợp lệ.');
+          setLoading(false);
+          return;
+        }
+      } else if (needsPartner && partnerMode === 'create') {
+        const res = await DataService.createPendingCouple(startDate);
+        if (!res.ok) {
+          setErrorMsg(res.message || 'Không thể tạo mã mời.');
+          setLoading(false);
+          return;
+        }
+      }
+
+      onDone({
+        name: name.trim(),
+        status,
+        partnerName: needsPartner && partnerMode === 'create' ? partnerName.trim() : '',
+        startDate: needsPartner && partnerMode === 'create' ? startDate : '',
+        onboarded: true,
+      });
+    } catch (err) {
+      setErrorMsg(err.message || 'Có lỗi xảy ra.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -108,46 +139,97 @@ export default function Onboarding({ onDone }) {
           >
             <div className="overflow-hidden">
               <div className="rounded-2xl border border-blush-100 bg-blush-50/60 p-4">
-                <p className="mb-3 text-xs font-semibold text-cocoa-500">Một chút về người ấy</p>
+                <p className="mb-3 text-xs font-semibold text-cocoa-500">Ghép đôi không gian</p>
+                <div className="grid grid-cols-2 gap-2 mb-4">
+                  <button
+                    type="button"
+                    onClick={() => setPartnerMode('create')}
+                    className={`rounded-xl border px-3 py-2 text-xs font-semibold transition ${
+                      partnerMode === 'create'
+                        ? 'border-blush-300 bg-white text-blush-600 shadow-card'
+                        : 'border-cream-200 bg-white/50 text-cocoa-600 hover:border-blush-200'
+                    }`}
+                  >
+                    ✨ Tạo không gian mới
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPartnerMode('join')}
+                    className={`rounded-xl border px-3 py-2 text-xs font-semibold transition ${
+                      partnerMode === 'join'
+                        ? 'border-blush-300 bg-white text-blush-600 shadow-card'
+                        : 'border-cream-200 bg-white/50 text-cocoa-600 hover:border-blush-200'
+                    }`}
+                  >
+                    🔗 Nhập mã mời
+                  </button>
+                </div>
 
-                <label className="mb-1.5 block text-xs font-medium text-cocoa-500" htmlFor="partner">
-                  Tên người yêu
-                </label>
-                <input
-                  id="partner"
-                  className={inputBase}
-                  placeholder="Ví dụ: Minh"
-                  value={partnerName}
-                  onChange={(event) => setPartnerName(event.target.value)}
-                />
-                {touched && needsPartner && !partnerName.trim() && (
-                  <p className="mt-1.5 text-xs text-blush-500">Cần tên người ấy để đếm ngày yêu cùng nhau.</p>
+                {partnerMode === 'create' ? (
+                  <>
+                    <label className="mb-1.5 block text-xs font-medium text-cocoa-500" htmlFor="partner">
+                      Tên người yêu
+                    </label>
+                    <input
+                      id="partner"
+                      className={inputBase}
+                      placeholder="Ví dụ: Minh"
+                      value={partnerName}
+                      onChange={(event) => setPartnerName(event.target.value)}
+                    />
+                    {touched && needsPartner && !partnerName.trim() && (
+                      <p className="mt-1.5 text-xs text-blush-500">Cần tên người ấy để đếm ngày yêu cùng nhau.</p>
+                    )}
+
+                    <label
+                      className="mb-1.5 mt-3 flex items-center gap-1.5 text-xs font-medium text-cocoa-500"
+                      htmlFor="start"
+                    >
+                      <CalendarDays className="h-3.5 w-3.5" /> Ngày bắt đầu yêu
+                    </label>
+                    <input
+                      id="start"
+                      type="date"
+                      max={todayISO()}
+                      className={inputBase}
+                      value={startDate}
+                      onChange={(event) => setStartDate(event.target.value)}
+                    />
+                  </>
+                ) : (
+                  <>
+                    <label className="mb-1.5 block text-xs font-medium text-cocoa-500" htmlFor="inviteCode">
+                      Mã mời 6 ký tự từ người ấy
+                    </label>
+                    <input
+                      id="inviteCode"
+                      className={`${inputBase} font-mono uppercase tracking-widest text-center text-lg`}
+                      placeholder="ABC123"
+                      maxLength={6}
+                      value={inviteCode}
+                      onChange={(event) => setInviteCode(event.target.value.toUpperCase())}
+                    />
+                    {touched && needsPartner && inviteCode.trim().length !== 6 && (
+                      <p className="mt-1.5 text-xs text-blush-500">Vui lòng nhập đúng mã mời gồm 6 ký tự.</p>
+                    )}
+                  </>
                 )}
-
-                <label
-                  className="mb-1.5 mt-3 flex items-center gap-1.5 text-xs font-medium text-cocoa-500"
-                  htmlFor="start"
-                >
-                  <CalendarDays className="h-3.5 w-3.5" /> Ngày bắt đầu yêu
-                </label>
-                <input
-                  id="start"
-                  type="date"
-                  max={todayISO()}
-                  className={inputBase}
-                  value={startDate}
-                  onChange={(event) => setStartDate(event.target.value)}
-                />
               </div>
             </div>
           </div>
 
+          {errorMsg && (
+            <p className="mt-4 rounded-2xl bg-blush-50 px-4 py-3 text-xs leading-relaxed text-blush-600">
+              {errorMsg}
+            </p>
+          )}
+
           <button
             type="submit"
-            disabled={!valid}
+            disabled={!valid || loading}
             className="mt-6 flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-blush-400 to-blush-500 px-5 py-3.5 text-sm font-semibold text-white shadow-soft transition hover:brightness-105 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-55"
           >
-            Bắt đầu hành trình
+            {loading ? 'Đang xử lý…' : 'Bắt đầu hành trình'}
             <ArrowRight className="h-4 w-4" />
           </button>
 

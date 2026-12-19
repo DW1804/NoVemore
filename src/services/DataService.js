@@ -1,3 +1,5 @@
+import { supabase } from '../lib/supabaseClient';
+
 import { INITIAL_COUNCIL_POSTS } from '../data/councilMockData.js';
 
 const NS = 'novemore.v2';
@@ -430,6 +432,122 @@ const DataService = {
 
     return { helpful: !isHelpful, posts: updatedPosts };
   },
+  // ============================================================================
+  // PHASE 4: SUPABASE COUPLE PAIRING & INVITE CODE METHODS
+  // ============================================================================
+
+  async createPendingCouple(startDate) {
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return { ok: false, reason: 'unauthenticated', message: 'Bạn chưa đăng nhập.' };
+
+      // 1. Generate 6-char code (A-Z, 0-9 excluding O/0/I/1)
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let inviteCode = '';
+      for (let i = 0; i < 6; i++) {
+        inviteCode += chars.charAt(Math.floor(Math.random() * chars.length));
+      }
+
+      // 2. Insert into couples table
+      const { data: coupleData, error: coupleError } = await supabase
+        .from('couples')
+        .insert({
+          partner_a_id: user.id,
+          invite_code: inviteCode,
+          start_date: startDate || new Date().toISOString().split('T')[0],
+          status: 'pending',
+          intimacy_points: 0,
+        })
+        .select()
+        .single();
+
+      if (coupleError) throw coupleError;
+
+      // 3. Update caller profile with couple_id
+      const { error: profileError } = await supabase
+        .from('profiles')
+        .update({
+          couple_id: coupleData.id,
+          relationship_status: 'in_relationship',
+        })
+        .eq('id', user.id);
+
+      if (profileError) throw profileError;
+
+      // Also update local storage user state
+      const currentUser = DataService.getUser();
+      DataService.saveUser({
+        ...currentUser,
+        status: 'partner',
+        startDate: coupleData.start_date,
+      });
+
+      return { ok: true, couple: coupleData, inviteCode };
+    } catch (error) {
+      console.error('createPendingCouple error:', error);
+      return { ok: false, message: error.message || 'Không thể tạo mã mời.' };
+    }
+  },
+
+  async joinCoupleByCode(code) {
+    try {
+      const cleanCode = String(code || '').trim();
+      if (!cleanCode) {
+        return { ok: false, message: 'Vui lòng nhập mã mời 6 ký tự.' };
+      }
+
+      const { data, error } = await supabase.rpc('join_couple_by_code', { code: cleanCode });
+      if (error) {
+        let msg = error.message;
+        if (msg.includes('Mã mời không hợp lệ') || msg.includes('not found')) {
+          msg = 'Mã mời không đúng hoặc đã hết hạn ghép đôi.';
+        } else if (msg.includes('tự nhập mã mời') || msg.includes('partner_a_id')) {
+          msg = 'Bạn không thể tự nhập mã mời do chính mình tạo ra.';
+        } else if (msg.includes('đủ thành viên') || msg.includes('already full')) {
+          msg = 'Cặp đôi này đã đủ thành viên.';
+        } else if (msg.includes('thuộc về một cặp đôi')) {
+          msg = 'Bạn đã thuộc về một cặp đôi rồi!';
+        }
+        return { ok: false, message: msg };
+      }
+
+      // Refresh local user state
+      const currentUser = DataService.getUser();
+      DataService.saveUser({
+        ...currentUser,
+        status: 'partner',
+      });
+
+      return { ok: true, data };
+    } catch (error) {
+      console.error('joinCoupleByCode error:', error);
+      return { ok: false, message: error.message || 'Có lỗi xảy ra khi tham gia mã mời.' };
+    }
+  },
+
+  async unpairCouple() {
+    try {
+      const { data, error } = await supabase.rpc('unpair_couple');
+      if (error) {
+        return { ok: false, message: error.message || 'Không thể hủy ghép đôi.' };
+      }
+
+      // Reset local user relationship status
+      const currentUser = DataService.getUser();
+      DataService.saveUser({
+        ...currentUser,
+        status: 'single',
+        partnerName: '',
+        startDate: '',
+      });
+
+      return { ok: true, data };
+    } catch (error) {
+      console.error('unpairCouple error:', error);
+      return { ok: false, message: error.message || 'Có lỗi xảy ra khi hủy ghép đôi.' };
+    }
+  },
+
 
   resetAll() {
     Object.values(KEYS).forEach(drop);

@@ -1,4 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { supabase } from '../lib/supabaseClient';
+import DataService from '../services/DataService';
 import {
   Bell,
   CalendarDays,
@@ -37,6 +39,7 @@ function MilestoneRow({ milestone, days }) {
   );
 }
 
+
 export default function CoupleTab({
   user,
   checklist,
@@ -48,9 +51,89 @@ export default function CoupleTab({
   onGoSettings,
 }) {
   const [draft, setDraft] = useState('');
+  const [coupleInfo, setCoupleInfo] = useState(null);
+  const [loadingCouple, setLoadingCouple] = useState(true);
+  const [copied, setCopied] = useState(false);
 
-  const hasDate = Boolean(user.startDate);
-  const days = daysTogether(user.startDate);
+  useEffect(() => {
+    let isMounted = true;
+    async function fetchCoupleStatus() {
+      try {
+        const { data: { user: authUser } } = await supabase.auth.getUser();
+        if (!authUser) {
+          if (isMounted) setLoadingCouple(false);
+          return;
+        }
+
+        const { data: profile } = await supabase
+          .from('profiles')
+          .select('couple_id')
+          .eq('id', authUser.id)
+          .single();
+
+        if (!profile?.couple_id) {
+          if (isMounted) setLoadingCouple(false);
+          return;
+        }
+
+        const { data: coupleRec } = await supabase
+          .from('couples')
+          .select(`
+            *,
+            partner_a:profiles!couples_partner_a_id_fkey(id, display_name, avatar_url),
+            partner_b:profiles!couples_partner_b_id_fkey(id, display_name, avatar_url)
+          `)
+          .eq('id', profile.couple_id)
+          .single();
+
+        if (coupleRec && isMounted) {
+          setCoupleInfo(coupleRec);
+        }
+      } catch (err) {
+        console.error('fetchCoupleStatus error:', err);
+      } finally {
+        if (isMounted) setLoadingCouple(false);
+      }
+    }
+
+    fetchCoupleStatus();
+    return () => { isMounted = false; };
+  }, []);
+
+  const refreshCouple = async () => {
+    setLoadingCouple(true);
+    try {
+      const { data: { user: authUser } } = await supabase.auth.getUser();
+      if (!authUser) return;
+      const { data: profile } = await supabase.from('profiles').select('couple_id').eq('id', authUser.id).single();
+      if (!profile?.couple_id) return;
+      const { data: coupleRec } = await supabase
+        .from('couples')
+        .select(`
+          *,
+          partner_a:profiles!couples_partner_a_id_fkey(id, display_name, avatar_url),
+          partner_b:profiles!couples_partner_b_id_fkey(id, display_name, avatar_url)
+        `)
+        .eq('id', profile.couple_id)
+        .single();
+      if (coupleRec) setCoupleInfo(coupleRec);
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setLoadingCouple(false);
+    }
+  };
+
+  const copyCode = () => {
+    if (!coupleInfo?.invite_code) return;
+    navigator.clipboard.writeText(coupleInfo.invite_code);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+
+  const hasDate = Boolean(user.startDate || coupleInfo?.start_date);
+  const activeStartDate = coupleInfo?.start_date || user.startDate;
+  const days = daysTogether(activeStartDate);
   const upcoming = nextMilestones(days, 3);
   const nearest = upcoming[0];
   const progress = progressOf(intimacy.points);
@@ -62,6 +145,9 @@ export default function CoupleTab({
     onAdd(draft);
     setDraft('');
   };
+
+  const isPending = coupleInfo?.status === 'pending';
+  const isActive = coupleInfo?.status === 'active';
 
   return (
     <div className="space-y-5">
