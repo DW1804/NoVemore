@@ -1,17 +1,5 @@
-import { useEffect, useState } from 'react';
-import { supabase } from '../lib/supabaseClient';
-import DataService from '../services/DataService';
-import {
-  Bell,
-  CalendarDays,
-  Check,
-  CheckCircle2,
-  Heart,
-  Plus,
-  Sparkles,
-  Trash2,
-  Trophy,
-} from 'lucide-react';
+import { useState } from 'react';
+import { Bell, CalendarDays, Check, CheckCircle2, Heart, Plus, Sparkles, Trash2, Trophy } from 'lucide-react';
 import { daysTogether, formatDate, nextMilestones } from '../lib/milestones';
 import { progressOf, LEVELS } from '../lib/intimacy';
 
@@ -39,7 +27,6 @@ function MilestoneRow({ milestone, days }) {
   );
 }
 
-
 export default function CoupleTab({
   user,
   checklist,
@@ -51,86 +38,7 @@ export default function CoupleTab({
   onGoSettings,
 }) {
   const [draft, setDraft] = useState('');
-  const [coupleInfo, setCoupleInfo] = useState(null);
-  const [loadingCouple, setLoadingCouple] = useState(true);
-  const [copied, setCopied] = useState(false);
-
-  useEffect(() => {
-    let isMounted = true;
-    async function fetchCoupleStatus() {
-      try {
-        const { data: { user: authUser } } = await supabase.auth.getUser();
-        if (!authUser) {
-          if (isMounted) setLoadingCouple(false);
-          return;
-        }
-
-        const { data: profile } = await supabase
-          .from('profiles')
-          .select('couple_id')
-          .eq('id', authUser.id)
-          .single();
-
-        if (!profile?.couple_id) {
-          if (isMounted) setLoadingCouple(false);
-          return;
-        }
-
-        const { data: coupleRec } = await supabase
-          .from('couples')
-          .select(`
-            *,
-            partner_a:profiles!couples_partner_a_id_fkey(id, display_name, avatar_url),
-            partner_b:profiles!couples_partner_b_id_fkey(id, display_name, avatar_url)
-          `)
-          .eq('id', profile.couple_id)
-          .single();
-
-        if (coupleRec && isMounted) {
-          setCoupleInfo(coupleRec);
-        }
-      } catch (err) {
-        console.error('fetchCoupleStatus error:', err);
-      } finally {
-        if (isMounted) setLoadingCouple(false);
-      }
-    }
-
-    fetchCoupleStatus();
-    return () => { isMounted = false; };
-  }, []);
-
-  const refreshCouple = async () => {
-    setLoadingCouple(true);
-    try {
-      const { data: { user: authUser } } = await supabase.auth.getUser();
-      if (!authUser) return;
-      const { data: profile } = await supabase.from('profiles').select('couple_id').eq('id', authUser.id).single();
-      if (!profile?.couple_id) return;
-      const { data: coupleRec } = await supabase
-        .from('couples')
-        .select(`
-          *,
-          partner_a:profiles!couples_partner_a_id_fkey(id, display_name, avatar_url),
-          partner_b:profiles!couples_partner_b_id_fkey(id, display_name, avatar_url)
-        `)
-        .eq('id', profile.couple_id)
-        .single();
-      if (coupleRec) setCoupleInfo(coupleRec);
-    } catch (e) {
-      console.error(e);
-    } finally {
-      setLoadingCouple(false);
-    }
-  };
-
-  const copyCode = () => {
-    if (!coupleInfo?.invite_code) return;
-    navigator.clipboard.writeText(coupleInfo.invite_code);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  };
-
+  const coupleInfo = user.couple;
   const hasDate = Boolean(user.startDate || coupleInfo?.start_date);
   const activeStartDate = coupleInfo?.start_date || user.startDate;
   const days = daysTogether(activeStartDate);
@@ -139,18 +47,23 @@ export default function CoupleTab({
   const progress = progressOf(intimacy.points);
   const doneCount = checklist.filter((item) => item.done).length;
 
-  const submit = (event) => {
+  const submit = async (event) => {
     event.preventDefault();
     if (!draft.trim()) return;
-    onAdd(draft);
+    if (!(await onAdd(draft))) return;
     setDraft('');
   };
 
   const isPending = coupleInfo?.status === 'pending';
-  const isActive = coupleInfo?.status === 'active';
 
   return (
     <div className="space-y-5">
+      {isPending && (
+        <section className="rounded-3xl bg-white p-5 text-center">
+          Mã mời của bạn <strong className="tracking-widest">{coupleInfo.invite_code}</strong>
+          <p>Gửi mã này cho người ấy để ghép đôi.</p>
+        </section>
+      )}
       <section className="relative overflow-hidden rounded-4xl border border-white/70 bg-gradient-to-br from-blush-100 via-cream-50 to-lilac-100 p-6 shadow-soft sm:p-8">
         <div className="pointer-events-none absolute -right-6 -top-8 text-blush-200/70">
           <Heart className="h-32 w-32" fill="currentColor" strokeWidth={0} />
@@ -257,11 +170,11 @@ export default function CoupleTab({
         </div>
 
         <div className="mt-2 flex items-center justify-between text-[11px] text-cocoa-400">
-          <span>Cấp {progress.levelIndex + 1}/{LEVELS.length}</span>
           <span>
-            {progress.isMax
-              ? 'Cấp cao nhất rồi 💎'
-              : `còn ${progress.toNext} điểm để lên ${progress.next.name}`}
+            Cấp {progress.levelIndex + 1}/{LEVELS.length}
+          </span>
+          <span>
+            {progress.isMax ? 'Cấp cao nhất rồi 💎' : `còn ${progress.toNext} điểm để lên ${progress.next.name}`}
           </span>
         </div>
 

@@ -68,7 +68,12 @@ export default function SettingsTab({
   onReset,
   notify,
 }) {
-  const [form, setForm] = useState({ name: user.name, partnerName: user.partnerName, startDate: user.startDate });
+  const [form, setForm] = useState({
+    avatarUrl: user.avatarUrl,
+    name: user.name,
+    partnerName: user.partnerName,
+    startDate: user.startDate,
+  });
   const [confirmReset, setConfirmReset] = useState(false);
   const [confirmUnpair, setConfirmUnpair] = useState(false);
   const [unpairing, setUnpairing] = useState(false);
@@ -79,8 +84,8 @@ export default function SettingsTab({
   const [testResult, setTestResult] = useState(null);
 
   useEffect(() => {
-    setForm({ name: user.name, partnerName: user.partnerName, startDate: user.startDate });
-  }, [user.name, user.partnerName, user.startDate]);
+    setForm({ avatarUrl: user.avatarUrl, name: user.name, partnerName: user.partnerName, startDate: user.startDate });
+  }, [user.avatarUrl, user.name, user.partnerName, user.startDate]);
 
   useEffect(() => {
     setKeyDraft(settings.geminiApiKey || '');
@@ -94,11 +99,7 @@ export default function SettingsTab({
   const submitProfile = (event) => {
     event.preventDefault();
     if (!form.name.trim()) return;
-    onSaveProfile({
-      name: form.name.trim(),
-      partnerName: couple ? form.partnerName.trim() : user.partnerName,
-      startDate: form.startDate,
-    });
+    onSaveProfile({ avatarUrl: form.avatarUrl, name: form.name.trim(), startDate: form.startDate });
   };
 
   const saveKey = () => {
@@ -132,12 +133,21 @@ export default function SettingsTab({
       <PageHeader
         eyebrow="Cài đặt"
         title="Thiết lập không gian của bạn"
-        desc="Hồ sơ, trợ lý AI cá nhân và dữ liệu thử nghiệm — tất cả nằm trên thiết bị này."
+        desc="Quản lý hồ sơ, ghép đôi và cài đặt trên thiết bị."
       />
 
       <Card title="Hồ sơ của bạn" desc="Tên và ngày kỷ niệm dùng để hiển thị trong ứng dụng." icon={User}>
         <form onSubmit={submitProfile} className="space-y-3">
           <div>
+            <label>
+              URL ảnh đại diện
+              <input
+                type="url"
+                className={inputBase}
+                value={form.avatarUrl}
+                onChange={(e) => setForm({ ...form, avatarUrl: e.target.value })}
+              />
+            </label>
             <label className="mb-1.5 block text-[11.5px] font-semibold text-cocoa-500" htmlFor="profile-name">
               Tên của bạn
             </label>
@@ -155,12 +165,7 @@ export default function SettingsTab({
                 <label className="mb-1.5 block text-[11.5px] font-semibold text-cocoa-500" htmlFor="profile-partner">
                   Tên người yêu
                 </label>
-                <input
-                  id="profile-partner"
-                  className={inputBase}
-                  value={form.partnerName}
-                  onChange={(event) => setForm((prev) => ({ ...prev, partnerName: event.target.value }))}
-                />
+                <input id="profile-partner" className={inputBase} readOnly value={form.partnerName} />
               </div>
               <div>
                 <label
@@ -212,7 +217,10 @@ export default function SettingsTab({
       >
         <div className="space-y-3">
           <div>
-            <label className="mb-1.5 flex items-center gap-1.5 text-[11.5px] font-semibold text-cocoa-500" htmlFor="api-key">
+            <label
+              className="mb-1.5 flex items-center gap-1.5 text-[11.5px] font-semibold text-cocoa-500"
+              htmlFor="api-key"
+            >
               <Wand2 className="h-3 w-3" /> Gemini API key
             </label>
             <div className="relative">
@@ -242,12 +250,7 @@ export default function SettingsTab({
               <label className="mb-1.5 block text-[11.5px] font-semibold text-cocoa-500" htmlFor="model">
                 Model
               </label>
-              <select
-                id="model"
-                className={inputBase}
-                value={model}
-                onChange={(event) => setModel(event.target.value)}
-              >
+              <select id="model" className={inputBase} value={model} onChange={(event) => setModel(event.target.value)}>
                 {MODELS.map((item) => (
                   <option key={item.value} value={item.value}>
                     {item.label}
@@ -305,7 +308,7 @@ export default function SettingsTab({
 
       <Card
         title="Chuyển nhanh trạng thái"
-        desc="Đổi ngay để xem giao diện tương ứng — hữu ích khi thử nghiệm."
+        desc="Chọn Người yêu để tạo hoặc nhập mã. Khi đã liên kết, hãy hủy ghép đôi trước khi đổi trạng thái."
         icon={Sparkles}
       >
         <div className="grid grid-cols-2 gap-2.5">
@@ -314,10 +317,13 @@ export default function SettingsTab({
             return (
               <button
                 key={item.id}
+                disabled={couple}
                 onClick={() => onQuickStatus(item.id)}
                 aria-pressed={active}
                 className={`relative rounded-2xl border px-3 py-2.5 text-left transition ${
-                  active ? 'border-blush-300 bg-blush-50 shadow-card' : 'border-cream-200 bg-white/70 hover:border-blush-200'
+                  active
+                    ? 'border-blush-300 bg-blush-50 shadow-card'
+                    : 'border-cream-200 bg-white/70 hover:border-blush-200'
                 }`}
               >
                 <span className="flex items-center gap-1.5 text-[13px] font-semibold text-cocoa-800">
@@ -327,56 +333,61 @@ export default function SettingsTab({
                 <span className="mt-0.5 block text-[11px] leading-snug text-cocoa-400">{item.desc}</span>
                 {active && (
                   <span className="absolute right-2 top-2 grid h-4 w-4 place-items-center rounded-full bg-blush-400 text-white">
-      {couple && (
-        <Card title="Hủy ghép đôi" desc="Ngắt kết nối không gian cặp đôi hiện tại và quay về trạng thái độc thân." icon={UserMinus}>
-          <div className="mt-1 flex items-center gap-2 rounded-2xl border border-blush-100 bg-blush-50/60 px-3.5 py-2.5">
-            <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-blush-400" />
-            <p className="text-[11.5px] leading-relaxed text-cocoa-500">
-              Hành động này sẽ hủy liên kết giữa hai tài khoản. Bạn cần hộp thoại xác nhận 2 bước bên dưới.
-            </p>
-          </div>
+                    {couple && (
+                      <Card
+                        title="Hủy ghép đôi"
+                        desc="Ngắt kết nối không gian cặp đôi hiện tại và quay về trạng thái độc thân."
+                        icon={UserMinus}
+                      >
+                        <div className="mt-1 flex items-center gap-2 rounded-2xl border border-blush-100 bg-blush-50/60 px-3.5 py-2.5">
+                          <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-blush-400" />
+                          <p className="text-[11.5px] leading-relaxed text-cocoa-500">
+                            Hành động này sẽ hủy liên kết giữa hai tài khoản. Bạn cần hộp thoại xác nhận 2 bước bên
+                            dưới.
+                          </p>
+                        </div>
 
-          <div className="mt-3 flex items-center justify-between gap-2">
-            {confirmUnpair ? (
-              <div className="flex w-full items-center gap-2">
-                <button
-                  onClick={async () => {
-                    setUnpairing(true);
-                    const res = await DataService.unpairCouple();
-                    setUnpairing(false);
-                    setConfirmUnpair(false);
-                    if (res.ok) {
-                      notify('Đã hủy ghép đôi thành công', 'info');
-                      window.location.reload();
-                    } else {
-                      notify(res.message || 'Không thể hủy ghép đôi', 'error');
-                    }
-                  }}
-                  disabled={unpairing}
-                  className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl bg-blush-500 px-4 py-2.5 text-[12.5px] font-semibold text-white transition hover:bg-blush-600 active:scale-[0.99] disabled:opacity-50"
-                >
-                  {unpairing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
-                  Xác nhận hủy ghép đôi ngay
-                </button>
-                <button
-                  onClick={() => setConfirmUnpair(false)}
-                  disabled={unpairing}
-                  className="rounded-xl border border-cream-200 bg-white px-4 py-2.5 text-[12.5px] font-semibold text-cocoa-500 transition hover:bg-cream-50"
-                >
-                  Huỷ
-                </button>
-              </div>
-            ) : (
-              <button
-                onClick={() => setConfirmUnpair(true)}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-blush-200 bg-blush-50 px-4 py-2.5 text-[12.5px] font-semibold text-blush-600 transition hover:bg-blush-100"
-              >
-                <UserMinus className="h-3.5 w-3.5" /> Hủy ghép đôi
-              </button>
-            )}
-          </div>
-        </Card>
-      )}
+                        <div className="mt-3 flex items-center justify-between gap-2">
+                          {confirmUnpair ? (
+                            <div className="flex w-full items-center gap-2">
+                              <button
+                                onClick={async () => {
+                                  setUnpairing(true);
+                                  const res = await DataService.unpairCouple();
+                                  setUnpairing(false);
+                                  setConfirmUnpair(false);
+                                  if (res.ok) {
+                                    notify('Đã hủy ghép đôi thành công', 'info');
+                                    window.location.reload();
+                                  } else {
+                                    notify(res.message || 'Không thể hủy ghép đôi', 'error');
+                                  }
+                                }}
+                                disabled={unpairing}
+                                className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl bg-blush-500 px-4 py-2.5 text-[12.5px] font-semibold text-white transition hover:bg-blush-600 active:scale-[0.99] disabled:opacity-50"
+                              >
+                                {unpairing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
+                                Xác nhận hủy ghép đôi ngay
+                              </button>
+                              <button
+                                onClick={() => setConfirmUnpair(false)}
+                                disabled={unpairing}
+                                className="rounded-xl border border-cream-200 bg-white px-4 py-2.5 text-[12.5px] font-semibold text-cocoa-500 transition hover:bg-cream-50"
+                              >
+                                Huỷ
+                              </button>
+                            </div>
+                          ) : (
+                            <button
+                              onClick={() => setConfirmUnpair(true)}
+                              className="inline-flex items-center gap-1.5 rounded-xl border border-blush-200 bg-blush-50 px-4 py-2.5 text-[12.5px] font-semibold text-blush-600 transition hover:bg-blush-100"
+                            >
+                              <UserMinus className="h-3.5 w-3.5" /> Hủy ghép đôi
+                            </button>
+                          )}
+                        </div>
+                      </Card>
+                    )}
                     <Check className="h-3 w-3" strokeWidth={3} />
                   </span>
                 )}
@@ -391,7 +402,7 @@ export default function SettingsTab({
         </p>
       </Card>
 
-      <Card title="Dữ liệu thử nghiệm" desc="Toàn bộ dữ liệu được lưu trong localStorage của trình duyệt." icon={Database}>
+      <Card title="Hoạt động" desc="Đếm tối đa 20 phiên Tarot gần nhất." icon={Database}>
         <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
           {[
             { label: 'Điểm thân thiết', value: intimacy.points },
@@ -413,7 +424,7 @@ export default function SettingsTab({
         <div className="mt-3 flex items-center gap-2 rounded-2xl border border-blush-100 bg-blush-50/60 px-3.5 py-2.5">
           <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-blush-400" />
           <p className="text-[11.5px] leading-relaxed text-cocoa-500">
-            Đặt lại sẽ xoá hồ sơ, checklist, điểm, API key và lịch sử Tarot, sau đó quay về màn hình chào mừng.
+            Đặt lại chỉ xoá API key và cài đặt trên thiết bị này.
           </p>
         </div>
 
@@ -427,7 +438,7 @@ export default function SettingsTab({
                 }}
                 className="flex-1 rounded-xl bg-blush-500 px-4 py-2.5 text-[12.5px] font-semibold text-white transition hover:bg-blush-600 active:scale-[0.99]"
               >
-                Xoá toàn bộ dữ liệu
+                Xoá cài đặt máy
               </button>
               <button
                 onClick={() => setConfirmReset(false)}
@@ -441,7 +452,7 @@ export default function SettingsTab({
               onClick={() => setConfirmReset(true)}
               className="inline-flex items-center gap-1.5 rounded-xl border border-cream-200 bg-white px-4 py-2.5 text-[12.5px] font-semibold text-cocoa-500 transition hover:border-blush-200 hover:text-blush-500"
             >
-              <RotateCcw className="h-3.5 w-3.5" /> Đặt lại dữ liệu
+              <RotateCcw className="h-3.5 w-3.5" /> Đặt lại cài đặt
             </button>
           )}
         </div>

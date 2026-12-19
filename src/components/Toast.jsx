@@ -1,12 +1,14 @@
 import { useEffect } from 'react';
-import { Check, Heart, Info } from 'lucide-react';
+import { Check, Heart, Info, AlertCircle } from 'lucide-react';
 
 const TONES = {
+  error: 'bg-rose-50 text-rose-800 ring-rose-300',
   success: 'bg-white text-cocoa-700 ring-blush-200',
   info: 'bg-white text-cocoa-700 ring-lilac-200',
 };
 
 const ICONS = {
+  error: <AlertCircle className="h-4 w-4 text-rose-600" />,
   success: <Heart className="h-4 w-4 text-blush-500" fill="currentColor" strokeWidth={0} />,
   info: <Info className="h-4 w-4 text-lilac-500" />,
 };

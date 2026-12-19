@@ -1,16 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import {
-  Bot,
-  Sparkles,
-  KeyRound,
-  Loader2,
-  RefreshCw,
-  Shuffle,
-  Wand2,
-  ChevronRight,
-  Moon,
-  Info,
-} from 'lucide-react';
+import { Bot, Sparkles, KeyRound, Loader2, RefreshCw, Shuffle, Wand2, ChevronRight, Moon, Info } from 'lucide-react';
 import PageHeader from './PageHeader';
 import { POSITIONS, SUGGESTED_QUESTIONS, TAROT_CARDS, TAROT_BY_ID } from '../data/tarot';
 import { requestReading } from '../services/TarotService';
@@ -37,23 +26,26 @@ function RichText({ text }) {
     <div className="space-y-3">
       {blocks.map((block, blockIndex) => (
         <p key={blockIndex} className="whitespace-pre-line text-[13.5px] leading-[1.75] text-cocoa-600">
-          {block.split(/(\*\*[^*]+\*\*|\*[^*]+\*)/g).filter(Boolean).map((chunk, index) => {
-            if (chunk.startsWith('**') && chunk.endsWith('**')) {
-              return (
-                <b key={index} className="font-bold text-cocoa-800">
-                  {chunk.slice(2, -2)}
-                </b>
-              );
-            }
-            if (chunk.startsWith('*') && chunk.endsWith('*')) {
-              return (
-                <i key={index} className="text-cocoa-400">
-                  {chunk.slice(1, -1)}
-                </i>
-              );
-            }
-            return <span key={index}>{chunk}</span>;
-          })}
+          {block
+            .split(/(\*\*[^*]+\*\*|\*[^*]+\*)/g)
+            .filter(Boolean)
+            .map((chunk, index) => {
+              if (chunk.startsWith('**') && chunk.endsWith('**')) {
+                return (
+                  <b key={index} className="font-bold text-cocoa-800">
+                    {chunk.slice(2, -2)}
+                  </b>
+                );
+              }
+              if (chunk.startsWith('*') && chunk.endsWith('*')) {
+                return (
+                  <i key={index} className="text-cocoa-400">
+                    {chunk.slice(1, -1)}
+                  </i>
+                );
+              }
+              return <span key={index}>{chunk}</span>;
+            })}
         </p>
       ))}
     </div>
@@ -111,7 +103,9 @@ function CardFace({ item, position, revealed, index }) {
           <div className="absolute inset-0 overflow-hidden rounded-2xl bg-gradient-to-br from-lilac-300 via-lilac-400 to-blush-400 p-2 shadow-soft [backface-visibility:hidden] [transform:rotateY(180deg)]">
             <div className="flex h-full flex-col items-center justify-center rounded-xl border border-white/50 border-dashed">
               <Moon className="h-6 w-6 text-white/90" />
-              <p className="mt-1.5 font-display text-[9px] font-bold uppercase tracking-[0.2em] text-white/90">NoVemore</p>
+              <p className="mt-1.5 font-display text-[9px] font-bold uppercase tracking-[0.2em] text-white/90">
+                NoVemore
+              </p>
             </div>
           </div>
         </div>
@@ -120,7 +114,7 @@ function CardFace({ item, position, revealed, index }) {
   );
 }
 
-export default function TarotTab({ user, apiKey, model, onAward, onSession, onOpenSettings, onBack }) {
+export default function TarotTab({ user, apiKey, model, onSession, onOpenSettings, onBack }) {
   const [step, setStep] = useState('ask');
   const [question, setQuestion] = useState('');
   const [spread, setSpread] = useState(3);
@@ -158,6 +152,7 @@ export default function TarotTab({ user, apiKey, model, onAward, onSession, onOp
     setReading({ loading: false, ...result });
     setStep('result');
     onSession({
+      text: result.text,
       question: payload.question,
       spread: activeSpread,
       source: result.source,
@@ -188,10 +183,9 @@ export default function TarotTab({ user, apiKey, model, onAward, onSession, onOp
     const revealTime = 420 + (cards.length - 1) * 620 + 700;
     timers.current.push(
       setTimeout(() => {
-        onAward();
         setStep('result');
         runReading({ question: trimmed, cards }, spread);
-      }, revealTime)
+      }, revealTime),
     );
   };
 
@@ -327,11 +321,11 @@ export default function TarotTab({ user, apiKey, model, onAward, onSession, onOp
         <div className="animate-fade-up space-y-4">
           <div className="rounded-4xl border border-white/70 bg-gradient-to-br from-lilac-100 via-white to-blush-100 p-5 shadow-soft sm:p-6">
             <p className="text-[11px] font-bold uppercase tracking-wide text-cocoa-400">Câu hỏi đã hỏi</p>
-            <p className="mt-1 font-display text-[15px] font-semibold leading-snug text-cocoa-800">“{question.trim()}”</p>
+            <p className="mt-1 font-display text-[15px] font-semibold leading-snug text-cocoa-800">
+              “{question.trim()}”
+            </p>
 
-            <div
-              className={`mt-5 grid gap-3 ${spread === 1 ? 'mx-auto max-w-[190px] grid-cols-1' : 'grid-cols-3'}`}
-            >
+            <div className={`mt-5 grid gap-3 ${spread === 1 ? 'mx-auto max-w-[190px] grid-cols-1' : 'grid-cols-3'}`}>
               {drawn.map((item, index) => (
                 <CardFace
                   key={`${item.cardId}-${index}`}
@@ -357,9 +351,7 @@ export default function TarotTab({ user, apiKey, model, onAward, onSession, onOp
                   <h2 className="font-display text-base font-bold text-cocoa-800">Luận giải</h2>
                   <span
                     className={`flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10.5px] font-bold uppercase tracking-wide ${
-                      reading.source === 'ai'
-                        ? 'bg-blush-50 text-blush-500'
-                        : 'bg-lilac-50 text-lilac-500'
+                      reading.source === 'ai' ? 'bg-blush-50 text-blush-500' : 'bg-lilac-50 text-lilac-500'
                     }`}
                   >
                     {reading.source === 'ai' ? <Sparkles className="h-3 w-3" /> : <Bot className="h-3 w-3" />}
@@ -408,12 +400,11 @@ export default function TarotTab({ user, apiKey, model, onAward, onSession, onOp
 
               <div className="flex items-start gap-2 rounded-2xl bg-white/60 px-4 py-3 text-[11px] leading-relaxed text-cocoa-400 ring-1 ring-white">
                 <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-lilac-300" />
-                Bộ bài chỉ gợi mở, không phán xét và không thay thế quyết định của bạn. Lá bài ngẫu nhiên — điều còn
-                lại là cách bạn đọc nó.
+                Bộ bài chỉ gợi mở, không phán xét và không thay thế quyết định của bạn. Lá bài ngẫu nhiên — điều còn lại
+                là cách bạn đọc nó.
               </div>
             </>
           )}
-
         </div>
       )}
     </div>
