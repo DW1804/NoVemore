@@ -322,6 +322,7 @@ function Workspace({ id }) {
                     onSaveSettings={handleSaveSettings}
                     onClearApiKey={handleClearApiKey}
                     onReset={handleReset}
+                    onUnpaired={reload}
                     notify={notify}
                   />
                 </>
