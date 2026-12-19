@@ -256,7 +256,7 @@ function Workspace({ id }) {
             </div>
           </header>
 
-          <main className="mx-auto w-full max-w-5xl px-4 pb-28 pt-5 md:max-w-[1020px] md:px-8 md:pb-12 md:pt-8">
+          <main className="mx-auto w-full max-w-5xl px-4 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-5 md:max-w-[1020px] md:px-8 md:pb-12 md:pt-8">
             {tab === 'couple' && couple && (
               <div className="mb-4">
                 <p className="text-[11.5px] font-semibold uppercase tracking-[0.14em] text-blush-400">
@@ -269,7 +269,7 @@ function Workspace({ id }) {
               </div>
             )}
 
-            <div key={tab} className="animate-fade-up">
+            <div key={tab} className={tab === 'council' ? '' : 'animate-fade-up'}>
               {tab === 'couple' && couple && (
                 <CoupleTab
                   user={user}
