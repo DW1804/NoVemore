@@ -66,6 +66,7 @@ export default function SettingsTab({
   onSaveSettings,
   onClearApiKey,
   onReset,
+  onUnpaired,
   notify,
 }) {
   const [form, setForm] = useState({
@@ -95,6 +96,23 @@ export default function SettingsTab({
   const couple = user.status === 'partner';
   const doneCount = checklist.filter((item) => item.done).length;
   const hasKey = Boolean(settings.geminiApiKey);
+
+  const handleUnpair = async () => {
+    if (unpairing) return;
+    setUnpairing(true);
+    try {
+      const result = await DataService.unpairCouple();
+      if (!result.ok) {
+        notify('Không thể hủy ghép đôi. Hãy kiểm tra kết nối và thử lại.', 'error');
+        return;
+      }
+      setConfirmUnpair(false);
+      notify('Đã hủy ghép đôi', 'info');
+      await onUnpaired();
+    } finally {
+      setUnpairing(false);
+    }
+  };
 
   const submitProfile = (event) => {
     event.preventDefault();
@@ -333,61 +351,6 @@ export default function SettingsTab({
                 <span className="mt-0.5 block text-[11px] leading-snug text-cocoa-400">{item.desc}</span>
                 {active && (
                   <span className="absolute right-2 top-2 grid h-4 w-4 place-items-center rounded-full bg-blush-400 text-white">
-                    {couple && (
-                      <Card
-                        title="Hủy ghép đôi"
-                        desc="Ngắt kết nối không gian cặp đôi hiện tại và quay về trạng thái độc thân."
-                        icon={UserMinus}
-                      >
-                        <div className="mt-1 flex items-center gap-2 rounded-2xl border border-blush-100 bg-blush-50/60 px-3.5 py-2.5">
-                          <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-blush-400" />
-                          <p className="text-[11.5px] leading-relaxed text-cocoa-500">
-                            Hành động này sẽ hủy liên kết giữa hai tài khoản. Bạn cần hộp thoại xác nhận 2 bước bên
-                            dưới.
-                          </p>
-                        </div>
-
-                        <div className="mt-3 flex items-center justify-between gap-2">
-                          {confirmUnpair ? (
-                            <div className="flex w-full items-center gap-2">
-                              <button
-                                onClick={async () => {
-                                  setUnpairing(true);
-                                  const res = await DataService.unpairCouple();
-                                  setUnpairing(false);
-                                  setConfirmUnpair(false);
-                                  if (res.ok) {
-                                    notify('Đã hủy ghép đôi thành công', 'info');
-                                    window.location.reload();
-                                  } else {
-                                    notify(res.message || 'Không thể hủy ghép đôi', 'error');
-                                  }
-                                }}
-                                disabled={unpairing}
-                                className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl bg-blush-500 px-4 py-2.5 text-[12.5px] font-semibold text-white transition hover:bg-blush-600 active:scale-[0.99] disabled:opacity-50"
-                              >
-                                {unpairing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
-                                Xác nhận hủy ghép đôi ngay
-                              </button>
-                              <button
-                                onClick={() => setConfirmUnpair(false)}
-                                disabled={unpairing}
-                                className="rounded-xl border border-cream-200 bg-white px-4 py-2.5 text-[12.5px] font-semibold text-cocoa-500 transition hover:bg-cream-50"
-                              >
-                                Huỷ
-                              </button>
-                            </div>
-                          ) : (
-                            <button
-                              onClick={() => setConfirmUnpair(true)}
-                              className="inline-flex items-center gap-1.5 rounded-xl border border-blush-200 bg-blush-50 px-4 py-2.5 text-[12.5px] font-semibold text-blush-600 transition hover:bg-blush-100"
-                            >
-                              <UserMinus className="h-3.5 w-3.5" /> Hủy ghép đôi
-                            </button>
-                          )}
-                        </div>
-                      </Card>
-                    )}
                     <Check className="h-3 w-3" strokeWidth={3} />
                   </span>
                 )}
@@ -401,6 +364,49 @@ export default function SettingsTab({
             : `Đang ở chế độ ${statusOf(user.status).label}: ẩn tab đếm ngày, bảng xếp hạng chỉ để tham khảo.`}
         </p>
       </Card>
+
+      {couple && (
+        <Card
+          title="Hủy ghép đôi"
+          desc="Hai tài khoản sẽ trở về trạng thái độc thân và không còn truy cập được không gian chung."
+          icon={UserMinus}
+        >
+          {confirmUnpair ? (
+            <div className="rounded-2xl border border-blush-100 bg-blush-50/60 p-3">
+              <p role="status" className="mb-3 text-sm font-medium text-cocoa-800">
+                Bạn có chắc muốn hủy ghép đôi không?
+              </p>
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <button
+                  type="button"
+                  onClick={handleUnpair}
+                  disabled={unpairing}
+                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-blush-600 px-4 py-3 text-sm font-semibold text-white disabled:opacity-60"
+                >
+                  {unpairing && <Loader2 className="h-4 w-4 animate-spin" />}
+                  {unpairing ? 'Đang hủy…' : 'Xác nhận hủy ghép đôi'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmUnpair(false)}
+                  disabled={unpairing}
+                  className="rounded-xl border border-cream-200 bg-white px-4 py-3 text-sm font-semibold text-cocoa-600"
+                >
+                  Quay lại
+                </button>
+              </div>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setConfirmUnpair(true)}
+              className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-blush-200 bg-blush-50 px-4 py-3 text-sm font-semibold text-blush-600 hover:bg-blush-100 sm:w-auto"
+            >
+              <UserMinus className="h-4 w-4" /> Hủy ghép đôi
+            </button>
+          )}
+        </Card>
+      )}
 
       <Card title="Hoạt động" desc="Đếm tối đa 20 phiên Tarot gần nhất." icon={Database}>
         <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
