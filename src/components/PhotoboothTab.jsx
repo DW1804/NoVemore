@@ -19,6 +19,7 @@ import {
   FRAMES,
   SHOTS,
   captureVideo,
+  shareOrDownload,
   drawStrip,
   fileToDataURL,
   frameOf,
@@ -61,6 +62,7 @@ export default function PhotoboothTab({ settings, onSaveSettings, onStripDone, n
   const poseGuide = settings.poseGuide !== false;
 
   const videoRef = useRef(null);
+  const [png, setPng] = useState(null);
   const canvasRef = useRef(null);
   const inputRef = useRef(null);
   const streamRef = useRef(null);
@@ -78,6 +80,7 @@ export default function PhotoboothTab({ settings, onSaveSettings, onStripDone, n
 
   const filled = shots.filter(Boolean).length;
   const complete = filled === SHOTS;
+  const file = png?.shots === shots && png.frameId === frameId ? png.file : null;
 
   const stopCamera = useCallback(() => {
     if (streamRef.current) {
@@ -153,8 +156,20 @@ export default function PhotoboothTab({ settings, onSaveSettings, onStripDone, n
         }),
       );
 
+      await document.fonts?.ready;
       if (cancelled) return;
       drawStrip(ctx, { frameId, images, dateText: todayLabel(), shots: SHOTS });
+      if (!complete) return;
+      if (images.some(image => !image)) {
+        notify('Không đọc được ảnh. Hãy chọn lại ảnh.', 'error');
+        return;
+      }
+      canvas.toBlob(blob => {
+        if (cancelled) return;
+        if (!blob) return notify('Không xuất được PNG. Hãy thử lại.', 'error');
+        const file = new File([blob], `novemore-${frameId}-${Date.now()}.png`, { type: 'image/png' });
+        setPng({ shots, frameId, file });
+      }, 'image/png');
     };
 
     render();
@@ -248,23 +263,14 @@ export default function PhotoboothTab({ settings, onSaveSettings, onStripDone, n
     awardedRef.current = false;
   };
 
-  const download = async () => {
-    const canvas = canvasRef.current;
-    if (!canvas || !complete) return;
+  const download = (image) => {
+    const url = URL.createObjectURL(image);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = image.name;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
     setReady(true);
-    canvas.toBlob((blob) => {
-      if (!blob) {
-        notify('Không xuất được ảnh, thử lại nhé', 'info');
-        return;
-      }
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = `novemore-${frameId}-${Date.now()}.png`;
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(url), 4000);
-      notify('Đã tải dải ảnh về máy');
-    }, 'image/png');
   };
 
   const activeFrame = useMemo(() => frameOf(frameId), [frameId]);
@@ -274,7 +280,7 @@ export default function PhotoboothTab({ settings, onSaveSettings, onStripDone, n
       <PageHeader
         eyebrow="Phase 2 · Photobooth"
         title="Giả lập Photobooth"
-        desc="Ba khung hình, một dải ảnh, in ngày và tên hai đứa. Chụp bằng camera hoặc tải ảnh từ máy."
+        desc="Ba khung hình, một dải ảnh, in ngày và NoVemore. Chụp bằng camera hoặc tải ảnh từ máy."
         onBack={onBack}
         right={
           <span className="hidden items-center gap-1.5 rounded-full bg-white/80 px-3 py-1.5 text-[11px] font-semibold text-cocoa-500 shadow-card ring-1 ring-white sm:flex">
@@ -517,12 +523,21 @@ export default function PhotoboothTab({ settings, onSaveSettings, onStripDone, n
 
             <div className="mt-3 grid gap-2 sm:grid-cols-2">
               <button
-                onClick={download}
-                disabled={!complete}
+                onClick={() => download(file)}
+                disabled={!file}
                 className="flex items-center justify-center gap-1.5 rounded-2xl bg-cocoa-800 px-4 py-2.5 text-[12.5px] font-bold text-cream-50 transition hover:bg-cocoa-900 active:scale-[0.99] disabled:opacity-40"
               >
                 <Download className="h-3.5 w-3.5" /> Tải ảnh (.png)
               </button>
+              {frameId === 'story' && (
+                <button
+                  disabled={!file}
+                  className="rounded-2xl bg-blush-500 p-3 text-sm font-bold text-white disabled:opacity-40"
+                  onClick={() => shareOrDownload(file, download).catch(() => notify('Không chia sẻ được. Bạn có thể tải PNG.', 'error'))}
+                >
+                  Chia sẻ hoặc tải PNG
+                </button>
+              )}
               <button
                 onClick={() => {
                   resetAll();
