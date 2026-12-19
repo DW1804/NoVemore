@@ -1,3 +1,4 @@
+import TarotHistory from './TarotHistory';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Bot, Sparkles, KeyRound, Loader2, RefreshCw, Shuffle, Wand2, ChevronRight, Moon, Info } from 'lucide-react';
 import PageHeader from './PageHeader';
@@ -114,7 +115,8 @@ function CardFace({ item, position, revealed, index }) {
   );
 }
 
-export default function TarotTab({ user, apiKey, model, onSession, onOpenSettings, onBack }) {
+export default function TarotTab({ user, apiKey, model, onDelete, onSession, onOpenSettings, onBack }) {
+  const [revision, setRevision] = useState(0);
   const [step, setStep] = useState('ask');
   const [question, setQuestion] = useState('');
   const [spread, setSpread] = useState(3);
@@ -151,7 +153,7 @@ export default function TarotTab({ user, apiKey, model, onSession, onOpenSetting
     if (requestId.current !== id) return;
     setReading({ loading: false, ...result });
     setStep('result');
-    onSession({
+    const saved = await onSession({
       text: result.text,
       question: payload.question,
       spread: activeSpread,
@@ -162,6 +164,7 @@ export default function TarotTab({ user, apiKey, model, onSession, onOpenSetting
         name: TAROT_BY_ID[card.cardId].name,
       })),
     });
+    if (saved) setRevision(value => value + 1);
   };
 
   const draw = (event) => {
@@ -218,6 +221,8 @@ export default function TarotTab({ user, apiKey, model, onSession, onOpenSetting
           </div>
         }
       />
+
+      <TarotHistory revision={revision} onDelete={onDelete} />
 
       {step === 'ask' && (
         <div className="animate-fade-up space-y-4">

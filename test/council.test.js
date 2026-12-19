@@ -51,6 +51,7 @@ test('Phase 4 – authenticated workflows and data isolation', async (t) => {
   );
   await login(1);
   assert.equal(await count('tarot_sessions'), 1);
+  assert.equal((await db.query('delete from tarot_sessions returning id')).affectedRows, 0);
   await query(
     "insert into council_comments(post_id,author_id,content,is_anonymous) select id,auth.uid(),'reply',true from council_feed",
   );
@@ -80,6 +81,8 @@ test('Phase 4 – authenticated workflows and data isolation', async (t) => {
   ])
     await assert.rejects(query(stmt), { code: '42501' });
   await login(2);
+  assert.equal((await db.query('delete from tarot_sessions where user_id=auth.uid() returning id')).affectedRows, 1);
+  assert.equal(await count('tarot_sessions'), 0);
   await query('select unpair_couple()');
   await login(1);
   assert.equal(await count('couples'), 0);

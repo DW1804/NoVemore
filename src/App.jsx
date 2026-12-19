@@ -314,6 +314,8 @@ function Workspace({ id }) {
                   apiKey={settings.geminiApiKey}
                   model={settings.geminiModel}
 
+                  key={cid || 'solo'}
+                  onDelete={(sessionId) => run(() => DataService.deleteTarotSession(sessionId), 'Đã xóa lượt Tarot')}
                   onSession={handleTarotSession}
                   onOpenSettings={() => setTab('settings')}
                   onBack={goDiscover}
