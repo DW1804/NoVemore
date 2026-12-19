@@ -26,6 +26,14 @@ test('Phase 4 – authenticated workflows and data isolation', async (t) => {
   assert.equal(await count('leaderboard_view'), 0);
   await db.exec('reset role');
   await db.exec(sql);
+  const migration = readFileSync('supabase/phase5_realtime.sql', 'utf8');
+  const snapshot = () => query('select * from couples join checklist_items on couples.id=checklist_items.couple_id order by checklist_items.id');
+  const before = await snapshot();
+  await db.exec('create publication supabase_realtime');
+  await db.exec(migration);
+  await db.exec(migration);
+  assert.deepEqual(await snapshot(), before);
+  assert.equal((await query("select * from pg_publication_tables where pubname='supabase_realtime'")).length, 3);
   await login(2);
   await query("select join_couple_by_code('" + pair.invite_code + "')");
   assert.equal(await count('profiles'), 2);

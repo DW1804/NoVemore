@@ -1,3 +1,4 @@
+import { watchCouple } from './coupleSync';
 import { supabase } from '../lib/supabaseClient';
 
 const KEYS = { settings: 'novemore.v2.settings' };
@@ -67,6 +68,9 @@ async function me() {
   return data.session.user.id;
 }
 const DataService = {
+  watchCouple(id, coupleId, refresh, leave) {
+    return watchCouple(supabase, id, coupleId, refresh, leave);
+  },
   profile(id) {
     return query(supabase.from('profiles').select('*').eq('id', id).single());
   },
