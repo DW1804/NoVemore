@@ -3,8 +3,13 @@ import { useAuth } from '../contexts/AuthContext';
 import { Heart, Sparkles, Lock, Mail, User, AlertCircle, ArrowRight } from 'lucide-react';
 import BackgroundDecor from './BackgroundDecor';
 
-export default function AuthScreen() {
+export default function AuthScreen({ onNavigate }) {
   const { signInWithGoogle, signInWithEmail, signUpWithEmail } = useAuth();
+  const openLegal = (event, path) => {
+    if (!onNavigate || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+    event.preventDefault();
+    onNavigate(path);
+  };
 
   const [embedded, setEmbedded] = useState(() =>
     /Zalo|Messenger|FBAN|FBAV|FB_IAB|Instagram|Line\/|; wv\)/i.test(navigator.userAgent)
@@ -216,6 +221,24 @@ export default function AuthScreen() {
             </span>
           </button>
         </div>
+
+        <footer className="mt-5 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs text-gray-500">
+          <a
+            href="/privacy"
+            onClick={(event) => openLegal(event, '/privacy')}
+            className="underline-offset-2 hover:text-rose-500 hover:underline"
+          >
+            Chính sách bảo mật
+          </a>
+          <span aria-hidden="true" className="text-gray-300">·</span>
+          <a
+            href="/terms"
+            onClick={(event) => openLegal(event, '/terms')}
+            className="underline-offset-2 hover:text-rose-500 hover:underline"
+          >
+            Điều khoản sử dụng
+          </a>
+        </footer>
       </div>
     </div>
   );

@@ -67,6 +67,7 @@ export default function SettingsTab({
   onClearApiKey,
   onReset,
   onUnpaired,
+  onNavigate,
   notify,
 }) {
   const [form, setForm] = useState({
@@ -468,9 +469,36 @@ export default function SettingsTab({
         </div>
       </Card>
 
-      <div className="flex items-center justify-center gap-2 pb-2 text-[11px] text-cocoa-400">
-        <Heart className="h-3 w-3 text-blush-300" fill="currentColor" strokeWidth={0} />
-        NoVemore Phase 2 · v0.2.0
+      <div className="flex flex-col items-center justify-center gap-1.5 pb-2 text-[11px] text-cocoa-400">
+        <div className="flex items-center gap-2">
+          <Heart className="h-3 w-3 text-blush-300" fill="currentColor" strokeWidth={0} />
+          NoVemore Phase 2 · v0.2.0
+        </div>
+        <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
+          <a
+            href="/privacy"
+            onClick={(event) => {
+              if (!onNavigate || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+              event.preventDefault();
+              onNavigate('/privacy');
+            }}
+            className="underline-offset-2 hover:text-blush-500 hover:underline"
+          >
+            Chính sách bảo mật
+          </a>
+          <span aria-hidden="true" className="text-cocoa-200">·</span>
+          <a
+            href="/terms"
+            onClick={(event) => {
+              if (!onNavigate || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+              event.preventDefault();
+              onNavigate('/terms');
+            }}
+            className="underline-offset-2 hover:text-blush-500 hover:underline"
+          >
+            Điều khoản sử dụng
+          </a>
+        </div>
       </div>
     </div>
   );
