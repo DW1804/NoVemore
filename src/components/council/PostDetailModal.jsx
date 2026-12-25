@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { X, Heart, ThumbsUp, Send, AlertCircle } from 'lucide-react';
-import { COUNCIL_LIMITS, trimCouncilText, validateCouncilComment } from '../../lib/councilValidation.js';
+import { COUNCIL_LIMITS, councilTextLength, trimCouncilText, validateCouncilComment } from '../../lib/councilValidation.js';
 
 const GROUPS = { men: 'Hội đồng Nam', women: 'Hội đồng Nữ', lgbt: 'LGBT+ / Queer', opposite: 'Góc nhìn khác giới' };
 
@@ -133,11 +133,11 @@ export default function PostDetailModal({
               <textarea
                 rows={2}
                 value={text}
-                maxLength={COUNCIL_LIMITS.commentContentMax}
                 onChange={(e) => setText(e.target.value)}
                 placeholder="Viết bình luận..."
                 className="w-full text-xs text-stone-900 bg-transparent outline-none resize-none"
               />
+              <p className="text-right text-[10px] text-stone-500">{councilTextLength(text)}/{COUNCIL_LIMITS.commentContentMax}</p>
               {errorMsg && (
                 <div role="alert" className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-[11px] text-rose-700">
                   <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-rose-500" />
@@ -155,7 +155,7 @@ export default function PostDetailModal({
                     onChange={(e) => setIsAnon(e.target.checked)}
                     className="w-3.5 h-3.5 text-rose-600 rounded"
                   />
-                  <span>Ẩn danh</span>
+                  <span>Ẩn danh (với người đọc)</span>
                 </label>
                 <button
                   type="submit"

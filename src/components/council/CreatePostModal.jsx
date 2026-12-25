@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { X, AlertCircle } from 'lucide-react';
-import { COUNCIL_LIMITS, trimCouncilText, validateCouncilPost } from '../../lib/councilValidation.js';
+import { COUNCIL_LIMITS, councilTextLength, trimCouncilText, validateCouncilPost } from '../../lib/councilValidation.js';
 
 const GROUPS = {
   men: 'Hội đồng Nam',
@@ -120,12 +120,11 @@ export default function CreatePostModal({ isOpen, onClose, onSubmit }) {
 
           <div>
             <label className="block text-xs font-semibold text-stone-700 uppercase tracking-wider mb-2">
-              Tiêu đề *
+              Tiêu đề * ({councilTextLength(title)}/{COUNCIL_LIMITS.titleMax})
             </label>
             <input
               type="text"
               value={title}
-              maxLength={COUNCIL_LIMITS.titleMax}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="Tiêu đề câu hỏi..."
               className="w-full px-4 py-2.5 rounded-xl border border-stone-200 focus:border-rose-400 text-sm bg-white outline-none"
@@ -135,12 +134,11 @@ export default function CreatePostModal({ isOpen, onClose, onSubmit }) {
 
           <div>
             <label className="block text-xs font-semibold text-stone-700 uppercase tracking-wider mb-2">
-              Nội dung *
+              Nội dung * ({councilTextLength(content)}/{COUNCIL_LIMITS.postContentMax})
             </label>
             <textarea
               rows={3}
               value={content}
-              maxLength={COUNCIL_LIMITS.postContentMax}
               onChange={(e) => setContent(e.target.value)}
               placeholder="Chia sẻ nội dung..."
               className="w-full px-4 py-2.5 rounded-xl border border-stone-200 focus:border-rose-400 text-sm bg-white outline-none resize-none"

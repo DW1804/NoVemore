@@ -101,3 +101,44 @@ Khi trang hiển thị, client gom tín hiệu trong 150 ms. `App.jsx` thay dữ
 * **Mất kết nối hoặc rò rỉ WebSocket Realtime:** Nếu thiếu `removeChannel` khi đổi `couple_id` hoặc đăng xuất, app sẽ mở nhiều kết nối trùng lặp gây nhảy điểm hoặc chạm hạn mức gói miễn phí.
 * **Chặn Google OAuth trong WebView (Zalo/Messenger):** Chính sách bảo mật của Google chặn đăng nhập OAuth trong trình duyệt nhúng; cần giữ cảnh báo hướng dẫn người dùng mở bằng Safari/Chrome.
 * **Hành vi tải file & font trên iOS Safari:** Canvas `9:16` cần đảm bảo font đã load xong trước khi vẽ và ưu tiên `navigator.share` vì `<a download>` thường bị mở sang tab mới trên iOS.
+
+
+---
+
+## Addendum — Phase 6 / PR 6.1: Auth Hardening (Nhánh B)
+
+> **Trạng thái Phase 5 (giữ nguyên):** `GO WITH CONDITIONS` (`8 PASS, 0 FAIL, 2 CHƯA TEST`). Hai mục còn thiếu bằng chứng của Phase 5: (1) độ trễ riêng khi thêm việc checklist hai chiều; (2) chưa loại trừ polling 15s khi xóa việc chưa tick.
+
+### 1. Kiến trúc & Ràng buộc SQL
+- **Migration UP:** `supabase/auth_hardening_hook.sql` — chỉ tạo duy nhất 1 hàm `public.auth_before_user_created(event jsonb)` trả `jsonb`.
+- **Migration DOWN:** `supabase/auth_hardening_hook_down.sql` — xóa đúng hàm và các quyền gắn với hàm `public.auth_before_user_created(jsonb)`.
+- **Nguyên tắc:** `security invoker`, `set search_path = ''`, **fail-closed** (chỉ trả `'{}'::jsonb` khi `event->'user'->'app_metadata'->>'provider'` là `'google'` và nếu `providers` hiện diện thì chỉ chứa duy nhất `'google'`), từ chối bằng JSON `{ "error": { "http_code": 403, "message": "..." } }`.
+- **Phân quyền:** `REVOKE EXECUTE ... FROM public, anon, authenticated;` và `GRANT EXECUTE ... TO supabase_auth_admin;`.
+- **Nghiêm cấm:** Không dùng `custom_access_token_hook`, không `raise exception P0001`, không gắn trigger tự chế lên `auth.users`.
+- **Nguồn payload:** Theo tài liệu chính thức Supabase `Before User Created` Auth Hook (`event->'user'->'app_metadata'->>'provider'`). Trước khi bật trên Dashboard Staging, bắt buộc đối chiếu nút **Docs** tại *Authentication → Hooks* để xác nhận lại payload của bản Supabase đang chạy.
+
+### 2. Ràng buộc UX
+- Ẩn/vô hiệu hóa hoàn toàn tab Đăng ký Email mới trong `src/components/AuthScreen.jsx` và chặn gọi `supabase.auth.signUp` tại `src/contexts/AuthContext.jsx`.
+- Giữ nguyên **Đăng nhập Email cũ** và **Google Login**.
+- Chuẩn hóa thông báo lỗi tiếng Việt chung trong UI để hạn chế *user enumeration*; không cam kết API Auth loại bỏ mọi tín hiệu dò tài khoản.
+
+### 3. Accepted Risk, Bẫy tên miền & Protection Gap Window
+- **Accepted Risk (không allowlist):** PR 6.1 không triển khai danh sách email allowlist ở DB. Hệ thống chỉ chặn tạo tài khoản mới ngoài `google`; Google OAuth chế độ *Testing* không phải hàng rào giới hạn người tham gia: Google có ngoại lệ với các scope đăng nhập cơ bản (`openid`, `email`, `profile`). PR này không bảo đảm beta chỉ dành cho người được mời; nếu cần phải kiểm soát quyền ở phía server/DB.
+- **Bẫy tên miền:** `https://novemore-staging.vercel.app` hiện đang trỏ tới Supabase **Production** (`mnoaodcjlelzgjmvremz`), **KHÔNG phải** Supabase Staging (`aiovnjaitjtxnyumkohd`). Tuyệt đối không chạy thử nghiệm phá hủy hoặc test bật/tắt hook trên domain này.
+- **Protection Gap Window (`Merged ≠ Rolled out`):** Việc merge PR 6.1 vào `main` và deploy Vercel **không tự động** cài hoặc bật Postgres Auth Hook trên Supabase Dashboard. Luôn tồn tại khoảng trống bảo vệ cho tới khi hoàn tất chạy tay `auth_hardening_hook.sql` và bật hook trên Dashboard đúng môi trường.
+
+### 4. Thứ tự rollback cứng & kịch bản test rollback thật
+- **Thứ tự rollback cứng:** `Dashboard (tắt Before User Created Hook) → SQL DOWN (auth_hardening_hook_down.sql) → App (revert frontend)`.
+- **Kịch bản test rollback thật trên Staging:** `Tắt Hook → chạy SQL DOWN → chạy SQL UP → Bật lại Hook`, xác nhận mỗi bước không lỗi và hành vi chặn/cho phép khớp đúng trạng thái.
+- **Lưu ý ca Google trùng email cũ:** Trigger `on_auth_user_created` (`public.handle_new_user()`) chỉ chạy `after insert on auth.users`; khi Supabase liên kết Google với email đã tồn tại trong `auth.users`, `handle_new_user()` không chạy lại và không ghi đè `profiles` cũ. Ca này bắt buộc kiểm thử thực tế trên Staging (`CHƯA TEST`).
+
+---
+
+## Addendum — PR 6.2: Chống spam Hội đồng
+
+- Chỉ triển khai tiếp sau PR 6.1 đã review/merge và hoàn tất rollout Auth Hook Production. Giữ phạm vi Staging `aiovnjaitjtxnyumkohd` cho toàn bộ test phá hủy; không chạy test trên Production.
+- Bài đăng: tiêu đề 1–150, nội dung 1–2000; bình luận 1–1000 ký tự Unicode code point sau ECMAScript trim (tab, xuống dòng, NBSP, Unicode whitespace). UI, DataService và PostgreSQL đồng nhất. Không áp độ dài tối thiểu khác 1; kiểm tra dữ liệu cũ trước khi thêm CHECK, dừng thay vì sửa dữ liệu cũ.
+- Rate limit DB theo từng tài khoản & hành động (bài: 30 giây, 5/60 phút; bình luận: 10 giây, 15/60 phút), không phụ thuộc ẩn danh; khóa giao dịch nguyên tử và trạng thái riêng để xóa bài không reset hạn mức. `NV400` validation, `NV429` kèm `retry_after` giây; UI giữ nội dung và hiển thị thời gian chờ, lỗi không biết dùng thông báo chung.
+- Trigger BEFORE INSERT/UPDATE chặn trước trigger điểm; cấm sửa author_id/created_at. Lượt thành công bài/bình luận khi đã ghép đôi +5; lượt từ chối +0, like/helpful không cộng điểm. Role quản trị DB seed trực tiếp được miễn rate limit theo điều kiện role chặt nhưng vẫn phải qua CHECK.
+- Giữ `council_feed` không trả author_id, cả bài và bình luận ẩn danh với người đọc. Authenticated không SELECT trực tiếp bảng gốc hay bảng rate limit. Không đổi Phase 1–5, Auth Hook PR 6.1, localStorage ngoài DataService, hoặc dữ liệu dự án.
+- UP `supabase/phase6_2_council_antispam.sql` idempotent; DOWN `supabase/phase6_2_council_antispam_down.sql` đối xứng, thứ tự DB trước → App sau. Trước merge: toàn bộ gate PR 6.2 trong RELEASE_CHECKLIST phải PASS trên cùng SHA đúng Preview/Staging; không dùng ngoại lệ Phase 5. Production chỉ chạy tay UP sau merge và duyệt riêng.

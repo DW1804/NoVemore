@@ -1,29 +1,36 @@
 import React, { useState } from 'react';
 import { useAuth } from '../contexts/AuthContext';
-import { Heart, Sparkles, Lock, Mail, User, AlertCircle, ArrowRight } from 'lucide-react';
+import { Heart, Lock, Mail, AlertCircle, ArrowRight } from 'lucide-react';
 import BackgroundDecor from './BackgroundDecor';
 
-export default function AuthScreen() {
-  const { signInWithGoogle, signInWithEmail, signUpWithEmail } = useAuth();
+const GENERIC_LOGIN_ERROR =
+  'Không thể đăng nhập. Vui lòng kiểm tra lại email, mật khẩu hoặc đăng nhập bằng Google.';
+const GENERIC_GOOGLE_ERROR =
+  'Không thể đăng nhập bằng Google lúc này. Vui lòng thử lại sau.';
+
+export default function AuthScreen({ onNavigate }) {
+  const { signInWithGoogle, signInWithEmail } = useAuth();
+  const openLegal = (event, path) => {
+    if (!onNavigate || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+    event.preventDefault();
+    onNavigate(path);
+  };
 
   const [embedded, setEmbedded] = useState(() =>
     /Zalo|Messenger|FBAN|FBAV|FB_IAB|Instagram|Line\/|; wv\)/i.test(navigator.userAgent)
   );
-  const [isSignUp, setIsSignUp] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [fullName, setFullName] = useState('');
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
-  const [successMessage, setSuccessMessage] = useState('');
 
   const handleGoogleLogin = async () => {
     try {
       setLoading(true);
       setErrorMessage('');
       await signInWithGoogle();
-    } catch (err) {
-      setErrorMessage(err.message || 'Không thể đăng nhập bằng Google.');
+    } catch {
+      setErrorMessage(GENERIC_GOOGLE_ERROR);
       setLoading(false);
     }
   };
@@ -31,35 +38,17 @@ export default function AuthScreen() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setErrorMessage('');
-    setSuccessMessage('');
 
-    if (!email || !password) {
+    if (!email.trim() || !password) {
       setErrorMessage('Vui lòng nhập đầy đủ email và mật khẩu.');
-      return;
-    }
-
-    if (isSignUp && !fullName.trim()) {
-      setErrorMessage('Vui lòng nhập tên hiển thị của bạn.');
       return;
     }
 
     try {
       setLoading(true);
-      if (isSignUp) {
-        await signUpWithEmail(email, password, fullName.trim());
-        setSuccessMessage('Đăng ký thành công! Vui lòng kiểm tra email xác thực hoặc đăng nhập.');
-        setIsSignUp(false);
-      } else {
-        await signInWithEmail(email, password);
-      }
-    } catch (err) {
-      let msg = err.message || 'Đã có lỗi xảy ra.';
-      if (msg.includes('Invalid login credentials')) {
-        msg = 'Email hoặc mật khẩu không chính xác.';
-      } else if (msg.includes('User already registered')) {
-        msg = 'Email này đã được đăng ký tài khoản trước đó.';
-      }
-      setErrorMessage(msg);
+      await signInWithEmail(email.trim(), password);
+    } catch {
+      setErrorMessage(GENERIC_LOGIN_ERROR);
     } finally {
       setLoading(false);
     }
@@ -85,16 +74,9 @@ export default function AuthScreen() {
         </div>
 
         {errorMessage && (
-          <div className="mb-6 p-4 bg-rose-50 border border-rose-200 text-rose-700 rounded-2xl text-sm flex items-center gap-3">
+          <div role="alert" className="mb-6 p-4 bg-rose-50 border border-rose-200 text-rose-700 rounded-2xl text-sm flex items-center gap-3">
             <AlertCircle className="w-5 h-5 text-rose-500 shrink-0" />
             <span>{errorMessage}</span>
-          </div>
-        )}
-
-        {successMessage && (
-          <div className="mb-6 p-4 bg-emerald-50 border border-emerald-200 text-emerald-700 rounded-2xl text-sm flex items-center gap-3">
-            <Sparkles className="w-5 h-5 text-emerald-500 shrink-0" />
-            <span>{successMessage}</span>
           </div>
         )}
 
@@ -134,26 +116,6 @@ export default function AuthScreen() {
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
-          {isSignUp && (
-            <div>
-              <label className="block text-xs font-semibold text-gray-600 uppercase tracking-wider mb-1.5 ml-1">
-                Tên hiển thị
-              </label>
-              <div className="relative">
-                <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-gray-400">
-                  <User className="w-4 h-4" />
-                </span>
-                <input
-                  type="text"
-                  required={isSignUp}
-                  value={fullName}
-                  onChange={(e) => setFullName(e.target.value)}
-                  placeholder="VD: Hoàng & Lan"
-                  className="w-full pl-10 pr-4 py-3 bg-gray-50 border border-gray-200 rounded-2xl text-sm focus:outline-none focus:ring-2 focus:ring-pink-400 focus:bg-white"
-                />
-              </div>
-            </div>
-          )}
           <div>
             <label className="block text-xs font-semibold text-gray-600 uppercase tracking-wider mb-1.5 ml-1">
               Địa chỉ Email
@@ -195,27 +157,33 @@ export default function AuthScreen() {
             disabled={loading}
             className="w-full py-3.5 px-4 bg-gradient-to-r from-rose-500 to-pink-500 hover:from-rose-600 hover:to-pink-600 text-white font-medium rounded-2xl shadow-lg shadow-pink-200 flex items-center justify-center gap-2 mt-2 disabled:opacity-50"
           >
-            <span>{isSignUp ? 'Tạo tài khoản' : 'Đăng nhập'}</span>
+            <span>Đăng nhập</span>
             <ArrowRight className="w-4 h-4" />
           </button>
         </form>
 
-        <div className="text-center mt-6">
-          <button
-            type="button"
-            onClick={() => {
-              setIsSignUp(!isSignUp);
-              setErrorMessage('');
-              setSuccessMessage('');
-            }}
-            className="text-sm text-gray-600 hover:text-rose-500 font-medium"
+        <p className="text-center mt-6 text-xs leading-relaxed text-gray-500">
+          Tài khoản mới hiện chỉ hỗ trợ đăng nhập bằng <strong className="font-semibold text-gray-700">Google</strong>.
+          Biểu mẫu email phía trên chỉ dành cho tài khoản đã tạo trước đó.
+        </p>
+
+        <footer className="mt-5 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs text-gray-500">
+          <a
+            href="/privacy"
+            onClick={(event) => openLegal(event, '/privacy')}
+            className="underline-offset-2 hover:text-rose-500 hover:underline"
           >
-            {isSignUp ? 'Đã có tài khoản? ' : 'Chưa có tài khoản? '}
-            <span className="text-rose-500 font-semibold underline underline-offset-2">
-              {isSignUp ? 'Đăng nhập ngay' : 'Đăng ký tài khoản'}
-            </span>
-          </button>
-        </div>
+            Chính sách bảo mật
+          </a>
+          <span aria-hidden="true" className="text-gray-300">·</span>
+          <a
+            href="/terms"
+            onClick={(event) => openLegal(event, '/terms')}
+            className="underline-offset-2 hover:text-rose-500 hover:underline"
+          >
+            Điều khoản sử dụng
+          </a>
+        </footer>
       </div>
     </div>
   );

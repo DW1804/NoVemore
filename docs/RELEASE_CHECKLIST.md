@@ -65,3 +65,57 @@ Lặp lại hai chiều với từng loại việc. Ghi độ trễ từng lần
 | Tarot demo 1/3 lá, 20 lượt gần nhất, xem và xóa lượt của mình | CHƯA TEST | |
 
 Chỉ đóng Phase 5 và mở Phase 6 khi đủ bằng chứng Production và hoàn tất review.
+
+
+---
+
+## 4. PR 6.1 — Auth Hardening (Nhánh B) Checklist
+
+> **Gate PR 6.1:** mọi ca bắt buộc PASS trên cùng SHA, đúng Preview và Supabase Staging. Không dùng ngoại lệ Phase 5.
+
+> **Giữ nguyên Phase 5:** `GO WITH CONDITIONS` (`8 PASS, 0 FAIL, 2 CHƯA TEST`) — (1) độ trễ riêng khi thêm việc checklist hai chiều; (2) chưa loại trừ polling 15s khi xóa việc chưa tick.
+
+- [ ] **Trước khi bật Hook trên Staging:** mở nút **Docs** tại *Authentication → Hooks* trên project Staging `aiovnjaitjtxnyumkohd` để xác nhận cấu trúc payload thực tế (`event->'user'->'app_metadata'->>'provider'`).
+- [ ] **Cảnh báo tên miền:** không dùng `https://novemore-staging.vercel.app` để test Staging vì domain này đang trỏ Production `mnoaodcjlelzgjmvremz`.
+- [ ] **Protection Gap Window:** ghi rõ thời điểm merge, thời điểm chạy SQL UP và thời điểm bật Hook trên Dashboard (`Merged ≠ Rolled out`).
+- [ ] **Thứ tự rollback cứng:** `Dashboard (tắt Hook) → SQL DOWN → App`.
+
+| Ca kiểm thử PR 6.1 (Staging / Preview) | Kết quả | Bằng chứng / Ghi chú |
+| --- | --- | --- |
+| Đăng ký Email mới bị chặn ở cả UI (không còn tab) và API (`Before User Created` trả 403) | CHƯA TEST | |
+| Gọi trực tiếp signInWithOtp với email mới bị chặn, không tạo auth.users/profiles; signUp bị từ chối cũng không tạo dòng mới | CHƯA TEST | |
+| Đăng nhập Email cũ vẫn hoạt động bình thường | CHƯA TEST | |
+| Thông báo lỗi đăng nhập Email không lộ email tồn tại (*user enumeration*) | CHƯA TEST | |
+| Đăng nhập Google tài khoản mới tạo user & `profiles` thành công; Google cũ giữ nguyên phiên và profile | CHƯA TEST | |
+| **Google trùng email cũ:** không tạo profile trùng, giữ ID tài khoản / `profiles` / `couple_id` và dữ liệu cũ | CHƯA TEST | |
+| Test rollback thật trên Staging: `Tắt Hook → DOWN → UP → Bật Hook`; sau đó thử lại email mới bị chặn và Google mới đăng nhập được | CHƯA TEST | |
+| Hồi quy Preview 1/6: Google Login quay về đúng Preview URL với phiên hợp lệ | CHƯA TEST | |
+| Hồi quy Preview 2/6: Ghép đôi / pending → active / đổi ngày bắt đầu / hủy ghép đôi và dọn kênh Realtime | CHƯA TEST | |
+| Hồi quy Preview 3/6: Checklist thêm/tick/bỏ tick/xóa & điểm thân thiết | CHƯA TEST | |
+| Hồi quy Preview 4/6: Mất mạng hoặc đưa app xuống nền rồi mở lại, dữ liệu tự đồng bộ | CHƯA TEST | |
+| Hồi quy Preview 5/6: Photobooth Story `9:16` / chia sẻ / tải dự phòng | CHƯA TEST | |
+| Hồi quy Preview 6/6: Tarot demo & lịch sử 20 lượt, rút mới → xem chi tiết → xóa → reload | CHƯA TEST | |
+
+---
+
+## 5. PR 6.2 — Chống spam Hội đồng Checklist
+
+> PR 6.1 đã merge `7052987`, Staging gate PASS theo [báo cáo PR #11](https://github.com/DW1804/NoVemore/pull/11). Production rollout Auth Hook là bước độc lập, cần xác nhận trước khi chốt PR 6.2. Hai mục Phase 5 CHƯA TEST được giữ nguyên.
+
+- [ ] Ghi head SHA, đúng Preview và project Staging `aiovnjaitjtxnyumkohd`, build/test xanh, diff không secret/file rác. Thêm exact Redirect URL; dọn URL tạm sau merge.
+- [ ] Xác nhận PR 6.1 đã rollout Production (không test phá hủy Production).
+- [ ] Kiểm tra dữ liệu legacy trước migration; chạy UP và chạy lại UP trên Staging không đổi dữ liệu, quyền hoặc hạn mức hiện có. Test DOWN → UP trên Staging, xác minh đúng object và không mất dữ liệu ứng dụng; không rollback Auth Hook.
+
+| Ca thử PR 6.2 | Kết quả | Bằng chứng |
+| --- | --- | --- |
+| Bài/bình luận trắng Unicode, quá dài bị từ chối cả UI/API; nội dung hợp lệ (có emoji) được lưu sau trim | CHƯA TEST | |
+| Bài 30s/5 mỗi 60 phút và bình luận 10s/15 mỗi 60 phút độc lập; public/ẩn danh, cùng tài khoản vs khác tài khoản | CHƯA TEST | |
+| Gửi đồng thời từ hai request cùng người & hành động: chỉ một thành công, không reset bằng xóa-bài-đăng-lại | CHƯA TEST | |
+| Trần cửa sổ và thời gian chờ lớn hơn khi trùng cooldown, hết hạn thử lại thành công | CHƯA TEST | |
+| Cặp đang liên kết: bài/bình luận hợp lệ +5, mọi lượt bị chặn +0; like/helpful không cộng điểm/chống trùng | CHƯA TEST | |
+| UI hiện thông báo và cooldown phù hợp, giữ nội dung, không gửi lặp | CHƯA TEST | |
+| Authenticated không sửa author_id/created_at, không SELECT raw council_posts/council_comments/council_rate_limits | CHƯA TEST | |
+| Tài khoản thứ hai đọc council_feed: bài/bình luận ẩn danh không có author_id, hiển thị “Thành viên ẩn danh” | CHƯA TEST | |
+| Hồi quy 1–6 (Google Login, ghép/hủy, checklist/điểm, reconnect, Story PNG/chia sẻ/hủy, lịch sử Tarot) | CHƯA TEST | |
+
+Không merge khi còn ca bắt buộc FAIL/CHƯA TEST. Rollout Production chỉ chạy tay sau merge; ghi thời điểm riêng. Rollback DB DOWN trước khi revert App.

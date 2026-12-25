@@ -96,7 +96,7 @@ declare
   v_window_limit integer;
   v_title text;
   v_content text;
-  v_now timestamptz := pg_catalog.clock_timestamp();
+  v_now timestamptz;
   v_rec public.council_rate_limits%rowtype;
   v_wait integer;
 begin
@@ -164,6 +164,9 @@ begin
   perform pg_catalog.pg_advisory_xact_lock(
     pg_catalog.hashtextextended(v_uid::text || ':' || v_action, 0)
   );
+
+  -- Measure cooldown at lock acquisition, not before waiting for another transaction.
+  v_now := pg_catalog.clock_timestamp();
 
   select * into v_rec
   from public.council_rate_limits

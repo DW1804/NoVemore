@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
 import {
   COUNCIL_LIMITS,
+  councilTextLength,
   parseCouncilError,
   trimCouncilText,
   validateCouncilComment,
@@ -42,6 +43,15 @@ test('PR 6.2 councilValidation: trim matches PostgreSQL, mock lengths pass, retr
     validateCouncilComment('a'.repeat(COUNCIL_LIMITS.commentContentMax + 1)).ok,
     false,
   );
+
+  // PostgreSQL char_length counts scalar values, so astral emoji use one code point.
+  assert.equal(councilTextLength(' 🩷 '), 1);
+  assert.equal(validateCouncilPost({ title: '🩷'.repeat(150), content: 'ok' }).ok, true);
+  assert.equal(validateCouncilPost({ title: '🩷'.repeat(151), content: 'ok' }).ok, false);
+  assert.equal(validateCouncilComment('🩷'.repeat(1000)).ok, true);
+  assert.equal(validateCouncilComment('🩷'.repeat(1001)).ok, false);
+  assert.equal(parseCouncilError({ code: 'NV429', retryAfterSec: 25 }).retryAfterSec, 25);
+  assert.equal(parseCouncilError({ code: '42501', message: 'permission denied for table internal' }).message, 'Không thể lưu hoặc đồng bộ. Vui lòng thử lại.');
 
   // Representative mock lengths (49-70 title / 54-153 content) must pass
   assert.equal(validateCouncilPost({ title: 'x'.repeat(49), content: 'y'.repeat(54) }).ok, true);
@@ -84,6 +94,7 @@ test('PR 6.2 SQL anti-spam: all 5 criteria, idempotency, symmetric DOWN, UPDATE 
     [' \t\n\r\u00A0 ', 'valid content'],
     ['valid title', ' \t\n\r\u00A0 '],
     ['a'.repeat(151), 'valid content'],
+    ['🩷'.repeat(151), 'valid content'],
     ['valid title', 'b'.repeat(2001)],
   ]) {
     await assert.rejects(
