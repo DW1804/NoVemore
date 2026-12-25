@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
-import { X, Heart, ThumbsUp, Send } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { X, Heart, ThumbsUp, Send, AlertCircle } from 'lucide-react';
+import { COUNCIL_LIMITS, trimCouncilText, validateCouncilComment } from '../../lib/councilValidation.js';
 
 const GROUPS = { men: 'Hội đồng Nam', women: 'Hội đồng Nữ', lgbt: 'LGBT+ / Queer', opposite: 'Góc nhìn khác giới' };
 
@@ -15,8 +16,19 @@ export default function PostDetailModal({
 }) {
   const [text, setText] = useState('');
   const [isAnon, setIsAnon] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
+  const [cooldown, setCooldown] = useState(0);
+
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const timer = setTimeout(() => setCooldown((s) => Math.max(0, s - 1)), 1000);
+    return () => clearTimeout(timer);
+  }, [cooldown]);
 
   if (!isOpen || !post) return null;
+
+  const canSend = Boolean(trimCouncilText(text)) && !submitting && cooldown === 0;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-900/40 backdrop-blur-sm">
@@ -94,19 +106,47 @@ export default function PostDetailModal({
             <form
               onSubmit={async (e) => {
                 e.preventDefault();
-                if (!text.trim()) return;
-                if (!(await onSubmitComment(post.id, { content: text.trim(), anonymous: isAnon }))) return;
-                setText('');
+                if (submitting || cooldown > 0) return;
+                const check = validateCouncilComment(text);
+                if (!check.ok) {
+                  setErrorMsg(check.error);
+                  return;
+                }
+                setErrorMsg('');
+                setSubmitting(true);
+                try {
+                  const result = await onSubmitComment(post.id, { content: check.content, anonymous: isAnon });
+                  if (!result || result === false) return;
+                  if (typeof result === 'object' && result.ok === false) {
+                    setErrorMsg(result.message || 'Không thể gửi bình luận. Vui lòng thử lại.');
+                    if (result.retryAfterSec > 0) setCooldown(result.retryAfterSec);
+                    return;
+                  }
+                  setText('');
+                  setErrorMsg('');
+                } finally {
+                  setSubmitting(false);
+                }
               }}
               className="bg-white p-4 rounded-2xl border border-stone-200 space-y-3"
             >
               <textarea
                 rows={2}
                 value={text}
+                maxLength={COUNCIL_LIMITS.commentContentMax}
                 onChange={(e) => setText(e.target.value)}
                 placeholder="Viết bình luận..."
                 className="w-full text-xs text-stone-900 bg-transparent outline-none resize-none"
               />
+              {errorMsg && (
+                <div role="alert" className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-[11px] text-rose-700">
+                  <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-rose-500" />
+                  <span>
+                    {errorMsg}
+                    {cooldown > 0 ? ` (còn ${cooldown} giây)` : ''}
+                  </span>
+                </div>
+              )}
               <div className="flex items-center justify-between pt-2 border-t border-stone-100">
                 <label className="flex items-center gap-2 text-xs text-stone-600 cursor-pointer">
                   <input
@@ -119,11 +159,11 @@ export default function PostDetailModal({
                 </label>
                 <button
                   type="submit"
-                  disabled={!text.trim()}
+                  disabled={!canSend}
                   className="px-4 py-2 rounded-xl bg-gradient-to-r from-rose-500 to-pink-500 text-white text-xs font-semibold shadow-sm disabled:opacity-50 flex items-center gap-1.5"
                 >
                   <Send className="w-3.5 h-3.5" />
-                  <span>Gửi</span>
+                  <span>{submitting ? 'Đang gửi…' : cooldown > 0 ? `Chờ ${cooldown}s` : 'Gửi'}</span>
                 </button>
               </div>
             </form>

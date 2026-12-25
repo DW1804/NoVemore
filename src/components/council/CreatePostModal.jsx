@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
-import { X, Heart, ThumbsUp, Send } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { X, AlertCircle } from 'lucide-react';
+import { COUNCIL_LIMITS, trimCouncilText, validateCouncilPost } from '../../lib/councilValidation.js';
 
 const GROUPS = {
   men: 'Hội đồng Nam',
@@ -14,8 +15,19 @@ export default function CreatePostModal({ isOpen, onClose, onSubmit }) {
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
   const [isAnon, setIsAnon] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
+  const [cooldown, setCooldown] = useState(0);
+
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const timer = setTimeout(() => setCooldown((s) => Math.max(0, s - 1)), 1000);
+    return () => clearTimeout(timer);
+  }, [cooldown]);
 
   if (!isOpen) return null;
+
+  const canSubmit = Boolean(trimCouncilText(title) && trimCouncilText(content)) && !submitting && cooldown === 0;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-900/40 backdrop-blur-sm">
@@ -33,13 +45,36 @@ export default function CreatePostModal({ isOpen, onClose, onSubmit }) {
         <form
           onSubmit={async (e) => {
             e.preventDefault();
-            if (!title.trim() || !content.trim()) return;
-            if (!(await onSubmit({ group, tags, title: title.trim(), content: content.trim(), anonymous: isAnon })))
+            if (submitting || cooldown > 0) return;
+            const check = validateCouncilPost({ title, content });
+            if (!check.ok) {
+              setErrorMsg(check.error);
               return;
-            setTitle('');
-            setContent('');
-            setTags([]);
-            onClose();
+            }
+            setErrorMsg('');
+            setSubmitting(true);
+            try {
+              const result = await onSubmit({
+                group,
+                tags,
+                title: check.title,
+                content: check.content,
+                anonymous: isAnon,
+              });
+              if (!result || result === false) return;
+              if (typeof result === 'object' && result.ok === false) {
+                setErrorMsg(result.message || 'Không thể đăng bài. Vui lòng thử lại.');
+                if (result.retryAfterSec > 0) setCooldown(result.retryAfterSec);
+                return;
+              }
+              setTitle('');
+              setContent('');
+              setTags([]);
+              setErrorMsg('');
+              onClose();
+            } finally {
+              setSubmitting(false);
+            }
           }}
           className="p-6 overflow-y-auto space-y-4 flex-1"
         >
@@ -90,6 +125,7 @@ export default function CreatePostModal({ isOpen, onClose, onSubmit }) {
             <input
               type="text"
               value={title}
+              maxLength={COUNCIL_LIMITS.titleMax}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="Tiêu đề câu hỏi..."
               className="w-full px-4 py-2.5 rounded-xl border border-stone-200 focus:border-rose-400 text-sm bg-white outline-none"
@@ -104,6 +140,7 @@ export default function CreatePostModal({ isOpen, onClose, onSubmit }) {
             <textarea
               rows={3}
               value={content}
+              maxLength={COUNCIL_LIMITS.postContentMax}
               onChange={(e) => setContent(e.target.value)}
               placeholder="Chia sẻ nội dung..."
               className="w-full px-4 py-2.5 rounded-xl border border-stone-200 focus:border-rose-400 text-sm bg-white outline-none resize-none"
@@ -112,7 +149,7 @@ export default function CreatePostModal({ isOpen, onClose, onSubmit }) {
           </div>
 
           <div className="flex items-center justify-between p-3 rounded-xl bg-white border border-stone-200">
-            <span className="text-xs font-medium text-stone-700">Đăng ẩn danh</span>
+            <span className="text-xs font-medium text-stone-700">Đăng ẩn danh (với người đọc)</span>
             <input
               type="checkbox"
               checked={isAnon}
@@ -120,6 +157,16 @@ export default function CreatePostModal({ isOpen, onClose, onSubmit }) {
               className="w-4 h-4 text-rose-600 rounded cursor-pointer"
             />
           </div>
+
+          {errorMsg && (
+            <div role="alert" className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs text-rose-700">
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-500" />
+              <span>
+                {errorMsg}
+                {cooldown > 0 ? ` (còn ${cooldown} giây)` : ''}
+              </span>
+            </div>
+          )}
 
           <div className="pt-2 flex items-center justify-end gap-3">
             <button
@@ -131,10 +178,10 @@ export default function CreatePostModal({ isOpen, onClose, onSubmit }) {
             </button>
             <button
               type="submit"
-              disabled={!title.trim() || !content.trim()}
+              disabled={!canSubmit}
               className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-rose-500 to-pink-500 text-white text-sm font-semibold shadow-md shadow-rose-200 disabled:opacity-50"
             >
-              Đăng bài
+              {submitting ? 'Đang đăng…' : cooldown > 0 ? `Chờ ${cooldown}s` : 'Đăng bài'}
             </button>
           </div>
         </form>
