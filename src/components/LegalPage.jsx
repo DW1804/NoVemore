@@ -2,7 +2,7 @@ import { ArrowLeft, FileText, Mail, ShieldCheck } from 'lucide-react';
 import BackgroundDecor from './BackgroundDecor';
 import Brand from './Brand';
 
-export const CONTACT_EMAIL_PLACEHOLDER = '[EMAIL_LIEN_HE_QUAN_TRI]';
+export const CONTACT_EMAIL = 'dvanvu114@gmail.com';
 
 export function resolveLegalRoute(pathname = '') {
   const clean = String(pathname).replace(/\/+$/, '') || '/';
@@ -30,7 +30,7 @@ const PRIVACY_SECTIONS = [
     title: '3. Checklist, Tarot và bộ đếm hoạt động',
     items: [
       'Checklist hoạt động (bảng checklist_items): tiêu đề việc cần làm, trạng thái hoàn thành, người tạo và người đánh dấu hoàn thành.',
-      'Lịch sử Tarot (bảng tarot_sessions): câu hỏi, kiểu trải bài (1 hoặc 3 lá), dữ liệu lá bài (cards_json) và nội dung luận giải (reading_text), hiển thị tối đa 20 lượt gần nhất cho chủ sở hữu.',
+      'Lịch sử Tarot (bảng tarot_sessions): câu hỏi, kiểu trải bài (1 hoặc 3 lá), dữ liệu lá bài (cards_json) và nội dung luận giải (reading_text). Giao diện hiển thị tối đa 20 lượt gần nhất do chính bạn tạo. Theo quyền truy cập máy chủ, người đang liên kết cùng cặp với bạn cũng có thể đọc các lượt gắn với cặp đó; lượt không gắn với cặp chỉ chủ sở hữu được đọc. Sau khi hủy ghép đôi, quyền truy cập theo cặp cũ chấm dứt.',
       'Bộ đếm hoạt động (bảng activity_counters): số thẻ bài câu hỏi đã hoàn thành (cards_completed) và số dải ảnh đã tạo (photo_strips_created).',
     ],
   },
@@ -60,8 +60,8 @@ const PRIVACY_SECTIONS = [
   {
     title: '7. Quyền kiểm soát và liên hệ',
     items: [
-      'Bạn có thể chỉnh sửa hồ sơ, hủy ghép đôi trong mục Cài đặt, xóa từng lượt Tarot của mình hoặc xóa khóa Gemini cục bộ ngay trên thiết bị.',
-      `Mọi thắc mắc hoặc yêu cầu xóa dữ liệu tài khoản, vui lòng liên hệ quản trị viên qua email: ${CONTACT_EMAIL_PLACEHOLDER}.`,
+      'Bạn có thể chỉnh sửa hồ sơ, hủy ghép đôi trong mục Cài đặt, xóa từng lượt Tarot của mình còn trong phạm vi truy cập hoặc xóa khóa Gemini cục bộ ngay trên thiết bị.',
+      `Mọi thắc mắc hoặc yêu cầu xóa dữ liệu tài khoản, vui lòng liên hệ quản trị viên qua email: ${CONTACT_EMAIL}.`,
     ],
   },
 ];
@@ -99,7 +99,7 @@ const TERMS_SECTIONS = [
     title: '5. Cập nhật điều khoản và liên hệ',
     items: [
       'Điều khoản sử dụng có thể được cập nhật khi NoVemore bổ sung hoặc điều chỉnh tính năng trong các phiên bản tiếp theo.',
-      `Để góp ý hoặc liên hệ về điều khoản sử dụng, vui lòng gửi email tới: ${CONTACT_EMAIL_PLACEHOLDER}.`,
+      `Để góp ý hoặc liên hệ về điều khoản sử dụng, vui lòng gửi email tới: ${CONTACT_EMAIL}.`,
     ],
   },
 ];
@@ -202,7 +202,7 @@ export default function LegalPage({ type, onNavigate }) {
           <footer className="mt-6 flex flex-wrap items-center gap-2 rounded-2xl bg-lilac-50/80 px-4 py-3 text-xs leading-relaxed text-cocoa-600">
             <Mail className="h-4 w-4 shrink-0 text-lilac-500" />
             <span className="break-words">
-              Liên hệ quản trị: <strong className="font-semibold text-cocoa-800">{CONTACT_EMAIL_PLACEHOLDER}</strong>
+              Liên hệ quản trị: <strong className="font-semibold text-cocoa-800">{CONTACT_EMAIL}</strong>
             </span>
           </footer>
         </main>
