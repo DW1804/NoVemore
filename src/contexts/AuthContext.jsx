@@ -4,6 +4,13 @@ import { supabase } from '../lib/supabaseClient';
 import DataService from '../services/DataService';
 const AuthContext = createContext({});
 
+const GENERIC_EMAIL_LOGIN_ERROR =
+  'Không thể đăng nhập. Vui lòng kiểm tra lại email, mật khẩu hoặc đăng nhập bằng Google.';
+const GENERIC_GOOGLE_LOGIN_ERROR =
+  'Không thể đăng nhập bằng Google lúc này. Vui lòng thử lại sau.';
+const SIGNUP_DISABLED_ERROR =
+  'Hiện tại tính năng đăng ký bằng email đang tạm đóng. Vui lòng tiếp tục với Google.';
+
 export const AuthProvider = ({ children }) => {
   const [session, setSession] = useState(null);
   const [user, setUser] = useState(null);
@@ -62,13 +69,13 @@ export const AuthProvider = ({ children }) => {
         },
       });
       if (error) throw error;
-    } catch (err) {
-      setError(err.message);
-      throw err;
+    } catch {
+      setError(GENERIC_GOOGLE_LOGIN_ERROR);
+      throw new Error(GENERIC_GOOGLE_LOGIN_ERROR);
     }
   };
 
-  // Sign In with Email & Password
+  // Sign In with Email & Password (chống user enumeration)
   const signInWithEmail = async (email, password) => {
     setError(null);
     try {
@@ -78,31 +85,16 @@ export const AuthProvider = ({ children }) => {
       });
       if (error) throw error;
       return data;
-    } catch (err) {
-      setError(err.message);
-      throw err;
+    } catch {
+      setError(GENERIC_EMAIL_LOGIN_ERROR);
+      throw new Error(GENERIC_EMAIL_LOGIN_ERROR);
     }
   };
 
-  // Sign Up with Email & Password
-  const signUpWithEmail = async (email, password, fullName) => {
-    setError(null);
-    try {
-      const { data, error } = await supabase.auth.signUp({
-        email,
-        password,
-        options: {
-          data: {
-            full_name: fullName,
-          },
-        },
-      });
-      if (error) throw error;
-      return data;
-    } catch (err) {
-      setError(err.message);
-      throw err;
-    }
+  // Email Sign Up is intentionally disabled in PR 6.1 (Auth Hardening - Nhánh B)
+  const signUpWithEmail = async () => {
+    setError(SIGNUP_DISABLED_ERROR);
+    throw new Error(SIGNUP_DISABLED_ERROR);
   };
 
   // Sign Out

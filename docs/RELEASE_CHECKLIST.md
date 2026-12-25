@@ -65,3 +65,30 @@ Lặp lại hai chiều với từng loại việc. Ghi độ trễ từng lần
 | Tarot demo 1/3 lá, 20 lượt gần nhất, xem và xóa lượt của mình | CHƯA TEST | |
 
 Chỉ đóng Phase 5 và mở Phase 6 khi đủ bằng chứng Production và hoàn tất review.
+
+
+---
+
+## 4. PR 6.1 — Auth Hardening (Nhánh B) Checklist
+
+> **Giữ nguyên Phase 5:** `GO WITH CONDITIONS` (`8 PASS, 0 FAIL, 2 CHƯA TEST`) — (1) độ trễ riêng khi thêm việc checklist hai chiều; (2) chưa loại trừ polling 15s khi xóa việc chưa tick.
+
+- [ ] **Trước khi bật Hook trên Staging:** mở nút **Docs** tại *Authentication → Hooks* trên project Staging `aiovnjaitjtxnyumkohd` để xác nhận cấu trúc payload thực tế (`event->'user'->'app_metadata'->>'provider'`).
+- [ ] **Cảnh báo tên miền:** không dùng `https://novemore-staging.vercel.app` để test Staging vì domain này đang trỏ Production `mnoaodcjlelzgjmvremz`.
+- [ ] **Protection Gap Window:** ghi rõ thời điểm merge, thời điểm chạy SQL UP và thời điểm bật Hook trên Dashboard (`Merged ≠ Rolled out`).
+- [ ] **Thứ tự rollback cứng:** `Dashboard (tắt Hook) → SQL DOWN → App`.
+
+| Ca kiểm thử PR 6.1 (Staging / Preview) | Kết quả | Bằng chứng / Ghi chú |
+| --- | --- | --- |
+| Đăng ký Email mới bị chặn ở cả UI (không còn tab) và API (`Before User Created` trả 403) | CHƯA TEST | |
+| Đăng nhập Email cũ vẫn hoạt động bình thường | CHƯA TEST | |
+| Thông báo lỗi đăng nhập Email không lộ email tồn tại (*user enumeration*) | CHƯA TEST | |
+| Đăng nhập Google tài khoản mới (thuộc *Test users*) tạo user & `profiles` thành công | CHƯA TEST | |
+| **Google trùng email cũ:** không mất dữ liệu `profiles` / `couple_id` cũ | CHƯA TEST | |
+| Test rollback thật trên Staging: `Tắt Hook → DOWN → UP → Bật Hook` | CHƯA TEST | |
+| Hồi quy Preview 1/6: Google Login quay về đúng Preview URL với phiên hợp lệ | CHƯA TEST | |
+| Hồi quy Preview 2/6: Ghép đôi / pending → active / đổi ngày bắt đầu | CHƯA TEST | |
+| Hồi quy Preview 3/6: Checklist thêm/tick/bỏ tick/xóa & điểm thân thiết | CHƯA TEST | |
+| Hồi quy Preview 4/6: Hủy ghép đôi & dọn kênh Realtime | CHƯA TEST | |
+| Hồi quy Preview 5/6: Photobooth Story `9:16` / chia sẻ / tải dự phòng | CHƯA TEST | |
+| Hồi quy Preview 6/6: Tarot demo & lịch sử 20 lượt / Hội đồng tư vấn | CHƯA TEST | |
