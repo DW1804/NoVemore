@@ -1,5 +1,6 @@
 import { watchCouple } from './coupleSync';
 import { supabase } from '../lib/supabaseClient';
+import { validateCouncilComment, validateCouncilPost, parseCouncilError } from '../lib/councilValidation';
 
 const KEYS = { settings: 'novemore.v2.settings' };
 const CHECK_POINTS = 5;
@@ -211,23 +212,47 @@ const DataService = {
     return query(supabase.from('council_feed').select('*').order('createdAt', { ascending: false }));
   },
   async createCouncilPost({ group, tags, title, content, anonymous }) {
-    await query(
-      supabase
-        .from('council_posts')
-        .insert({
-          author_id: await me(),
-          group_category: group,
-          topic_tag: tags.join('|'),
-          title,
-          content,
-          is_anonymous: anonymous,
-        }),
-    );
+    const check = validateCouncilPost({ title, content });
+    if (!check.ok) {
+      const err = new Error(check.error);
+      err.code = 'NV400';
+      throw err;
+    }
+    const { error } = await supabase
+      .from('council_posts')
+      .insert({
+        author_id: await me(),
+        group_category: group,
+        topic_tag: tags.join('|'),
+        title: check.title,
+        content: check.content,
+        is_anonymous: anonymous,
+      });
+    if (error) {
+      const parsed = parseCouncilError(error);
+      const err = new Error(parsed.message);
+      err.code = parsed.code;
+      err.retryAfterSec = parsed.retryAfterSec;
+      throw err;
+    }
   },
   async addCouncilComment(post_id, { content, anonymous }) {
-    await query(
-      supabase.from('council_comments').insert({ author_id: await me(), post_id, content, is_anonymous: anonymous }),
-    );
+    const check = validateCouncilComment(content);
+    if (!check.ok) {
+      const err = new Error(check.error);
+      err.code = 'NV400';
+      throw err;
+    }
+    const { error } = await supabase
+      .from('council_comments')
+      .insert({ author_id: await me(), post_id, content: check.content, is_anonymous: anonymous });
+    if (error) {
+      const parsed = parseCouncilError(error);
+      const err = new Error(parsed.message);
+      err.code = parsed.code;
+      err.retryAfterSec = parsed.retryAfterSec;
+      throw err;
+    }
   },
   async vote(id, active, helpful = false) {
     const row = { user_id: await me(), [helpful ? 'comment_id' : 'post_id']: id };

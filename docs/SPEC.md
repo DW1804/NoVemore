@@ -131,3 +131,14 @@ Khi trang hiển thị, client gom tín hiệu trong 150 ms. `App.jsx` thay dữ
 - **Thứ tự rollback cứng:** `Dashboard (tắt Before User Created Hook) → SQL DOWN (auth_hardening_hook_down.sql) → App (revert frontend)`.
 - **Kịch bản test rollback thật trên Staging:** `Tắt Hook → chạy SQL DOWN → chạy SQL UP → Bật lại Hook`, xác nhận mỗi bước không lỗi và hành vi chặn/cho phép khớp đúng trạng thái.
 - **Lưu ý ca Google trùng email cũ:** Trigger `on_auth_user_created` (`public.handle_new_user()`) chỉ chạy `after insert on auth.users`; khi Supabase liên kết Google với email đã tồn tại trong `auth.users`, `handle_new_user()` không chạy lại và không ghi đè `profiles` cũ. Ca này bắt buộc kiểm thử thực tế trên Staging (`CHƯA TEST`).
+
+---
+
+## Addendum — PR 6.2: Chống spam Hội đồng
+
+- Chỉ triển khai tiếp sau PR 6.1 đã review/merge và hoàn tất rollout Auth Hook Production. Giữ phạm vi Staging `aiovnjaitjtxnyumkohd` cho toàn bộ test phá hủy; không chạy test trên Production.
+- Bài đăng: tiêu đề 1–150, nội dung 1–2000; bình luận 1–1000 ký tự Unicode code point sau ECMAScript trim (tab, xuống dòng, NBSP, Unicode whitespace). UI, DataService và PostgreSQL đồng nhất. Không áp độ dài tối thiểu khác 1; kiểm tra dữ liệu cũ trước khi thêm CHECK, dừng thay vì sửa dữ liệu cũ.
+- Rate limit DB theo từng tài khoản & hành động (bài: 30 giây, 5/60 phút; bình luận: 10 giây, 15/60 phút), không phụ thuộc ẩn danh; khóa giao dịch nguyên tử và trạng thái riêng để xóa bài không reset hạn mức. `NV400` validation, `NV429` kèm `retry_after` giây; UI giữ nội dung và hiển thị thời gian chờ, lỗi không biết dùng thông báo chung.
+- Trigger BEFORE INSERT/UPDATE chặn trước trigger điểm; cấm sửa author_id/created_at. Lượt thành công bài/bình luận khi đã ghép đôi +5; lượt từ chối +0, like/helpful không cộng điểm. Role quản trị DB seed trực tiếp được miễn rate limit theo điều kiện role chặt nhưng vẫn phải qua CHECK.
+- Giữ `council_feed` không trả author_id, cả bài và bình luận ẩn danh với người đọc. Authenticated không SELECT trực tiếp bảng gốc hay bảng rate limit. Không đổi Phase 1–5, Auth Hook PR 6.1, localStorage ngoài DataService, hoặc dữ liệu dự án.
+- UP `supabase/phase6_2_council_antispam.sql` idempotent; DOWN `supabase/phase6_2_council_antispam_down.sql` đối xứng, thứ tự DB trước → App sau. Trước merge: toàn bộ gate PR 6.2 trong RELEASE_CHECKLIST phải PASS trên cùng SHA đúng Preview/Staging; không dùng ngoại lệ Phase 5. Production chỉ chạy tay UP sau merge và duyệt riêng.

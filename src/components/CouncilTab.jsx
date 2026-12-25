@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Sparkles, MessageSquarePlus, Tag } from 'lucide-react';
 import DataService from '../services/DataService.js';
+import { parseCouncilError } from '../lib/councilValidation.js';
 import { COUNCIL_GROUPS, COUNCIL_TAGS } from '../data/councilMockData.js';
 import PostCard from './council/PostCard.jsx';
 import CreatePostModal from './council/CreatePostModal.jsx';
@@ -20,7 +21,7 @@ export default function CouncilTab({ onIntimacyChange }) {
   const [busy, setBusy] = useState(false);
   const lock = React.useRef(false);
   async function refresh(action, message) {
-    if (lock.current) return false;
+    if (lock.current) return { ok: false, message: 'Đang xử lý, vui lòng chờ.', retryAfterSec: 0 };
     lock.current = true;
     setBusy(true);
     let saved = false;
@@ -37,10 +38,16 @@ export default function CouncilTab({ onIntimacyChange }) {
         helpfulCommentIds: rows.flatMap((p) => p.comments.filter((c) => c.helpful).map((c) => c.id)),
       });
       setToastMessage(message);
-      return true;
-    } catch {
-      setToastMessage(saved ? 'Đã lưu. Hãy tải lại để xem thay đổi.' : 'Không thể kết nối. Vui lòng thử lại.');
-      return saved;
+      return { ok: true };
+    } catch (error) {
+      if (saved) {
+        const msg = 'Đã lưu. Hãy tải lại để xem thay đổi.';
+        setToastMessage(msg);
+        return { ok: true, message: msg, retryAfterSec: 0 };
+      }
+      const parsed = parseCouncilError(error);
+      setToastMessage(parsed.message);
+      return { ok: false, message: parsed.message, retryAfterSec: parsed.retryAfterSec };
     } finally {
       lock.current = false;
       setBusy(false);

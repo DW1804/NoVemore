@@ -95,3 +95,27 @@ Chỉ đóng Phase 5 và mở Phase 6 khi đủ bằng chứng Production và ho
 | Hồi quy Preview 4/6: Mất mạng hoặc đưa app xuống nền rồi mở lại, dữ liệu tự đồng bộ | CHƯA TEST | |
 | Hồi quy Preview 5/6: Photobooth Story `9:16` / chia sẻ / tải dự phòng | CHƯA TEST | |
 | Hồi quy Preview 6/6: Tarot demo & lịch sử 20 lượt, rút mới → xem chi tiết → xóa → reload | CHƯA TEST | |
+
+---
+
+## 5. PR 6.2 — Chống spam Hội đồng Checklist
+
+> PR 6.1 đã merge `7052987`, Staging gate PASS theo [báo cáo PR #11](https://github.com/DW1804/NoVemore/pull/11). Production rollout Auth Hook là bước độc lập, cần xác nhận trước khi chốt PR 6.2. Hai mục Phase 5 CHƯA TEST được giữ nguyên.
+
+- [ ] Ghi head SHA, đúng Preview và project Staging `aiovnjaitjtxnyumkohd`, build/test xanh, diff không secret/file rác. Thêm exact Redirect URL; dọn URL tạm sau merge.
+- [ ] Xác nhận PR 6.1 đã rollout Production (không test phá hủy Production).
+- [ ] Kiểm tra dữ liệu legacy trước migration; chạy UP và chạy lại UP trên Staging không đổi dữ liệu, quyền hoặc hạn mức hiện có. Test DOWN → UP trên Staging, xác minh đúng object và không mất dữ liệu ứng dụng; không rollback Auth Hook.
+
+| Ca thử PR 6.2 | Kết quả | Bằng chứng |
+| --- | --- | --- |
+| Bài/bình luận trắng Unicode, quá dài bị từ chối cả UI/API; nội dung hợp lệ (có emoji) được lưu sau trim | CHƯA TEST | |
+| Bài 30s/5 mỗi 60 phút và bình luận 10s/15 mỗi 60 phút độc lập; public/ẩn danh, cùng tài khoản vs khác tài khoản | CHƯA TEST | |
+| Gửi đồng thời từ hai request cùng người & hành động: chỉ một thành công, không reset bằng xóa-bài-đăng-lại | CHƯA TEST | |
+| Trần cửa sổ và thời gian chờ lớn hơn khi trùng cooldown, hết hạn thử lại thành công | CHƯA TEST | |
+| Cặp đang liên kết: bài/bình luận hợp lệ +5, mọi lượt bị chặn +0; like/helpful không cộng điểm/chống trùng | CHƯA TEST | |
+| UI hiện thông báo và cooldown phù hợp, giữ nội dung, không gửi lặp | CHƯA TEST | |
+| Authenticated không sửa author_id/created_at, không SELECT raw council_posts/council_comments/council_rate_limits | CHƯA TEST | |
+| Tài khoản thứ hai đọc council_feed: bài/bình luận ẩn danh không có author_id, hiển thị “Thành viên ẩn danh” | CHƯA TEST | |
+| Hồi quy 1–6 (Google Login, ghép/hủy, checklist/điểm, reconnect, Story PNG/chia sẻ/hủy, lịch sử Tarot) | CHƯA TEST | |
+
+Không merge khi còn ca bắt buộc FAIL/CHƯA TEST. Rollout Production chỉ chạy tay sau merge; ghi thời điểm riêng. Rollback DB DOWN trước khi revert App.
