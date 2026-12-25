@@ -111,7 +111,7 @@ Khi trang hiển thị, client gom tín hiệu trong 150 ms. `App.jsx` thay dữ
 
 ### 1. Kiến trúc & Ràng buộc SQL
 - **Migration UP:** `supabase/auth_hardening_hook.sql` — chỉ tạo duy nhất 1 hàm `public.auth_before_user_created(event jsonb)` trả `jsonb`.
-- **Migration DOWN:** `supabase/auth_hardening_hook_down.sql` — thu hồi quyền và xóa đúng hàm `public.auth_before_user_created(jsonb)`.
+- **Migration DOWN:** `supabase/auth_hardening_hook_down.sql` — xóa đúng hàm và các quyền gắn với hàm `public.auth_before_user_created(jsonb)`.
 - **Nguyên tắc:** `security invoker`, `set search_path = ''`, **fail-closed** (chỉ trả `'{}'::jsonb` khi `event->'user'->'app_metadata'->>'provider'` là `'google'` và nếu `providers` hiện diện thì chỉ chứa duy nhất `'google'`), từ chối bằng JSON `{ "error": { "http_code": 403, "message": "..." } }`.
 - **Phân quyền:** `REVOKE EXECUTE ... FROM public, anon, authenticated;` và `GRANT EXECUTE ... TO supabase_auth_admin;`.
 - **Nghiêm cấm:** Không dùng `custom_access_token_hook`, không `raise exception P0001`, không gắn trigger tự chế lên `auth.users`.
@@ -120,10 +120,10 @@ Khi trang hiển thị, client gom tín hiệu trong 150 ms. `App.jsx` thay dữ
 ### 2. Ràng buộc UX
 - Ẩn/vô hiệu hóa hoàn toàn tab Đăng ký Email mới trong `src/components/AuthScreen.jsx` và chặn gọi `supabase.auth.signUp` tại `src/contexts/AuthContext.jsx`.
 - Giữ nguyên **Đăng nhập Email cũ** và **Google Login**.
-- Chuẩn hóa thông báo lỗi tiếng Việt chung để chống *user enumeration* (không tiết lộ email đã tồn tại hay chưa).
+- Chuẩn hóa thông báo lỗi tiếng Việt chung trong UI để hạn chế *user enumeration*; không cam kết API Auth loại bỏ mọi tín hiệu dò tài khoản.
 
 ### 3. Accepted Risk, Bẫy tên miền & Protection Gap Window
-- **Accepted Risk (không allowlist):** PR 6.1 không triển khai danh sách email allowlist ở DB. Hệ thống chỉ chặn tạo tài khoản mới ngoài `google`; trong giai đoạn Closed Beta vẫn dựa vào Google OAuth Consent Screen chế độ *Testing* (*Test users*) để giới hạn người dùng.
+- **Accepted Risk (không allowlist):** PR 6.1 không triển khai danh sách email allowlist ở DB. Hệ thống chỉ chặn tạo tài khoản mới ngoài `google`; Google OAuth chế độ *Testing* không phải hàng rào giới hạn người tham gia: Google có ngoại lệ với các scope đăng nhập cơ bản (`openid`, `email`, `profile`). PR này không bảo đảm beta chỉ dành cho người được mời; nếu cần phải kiểm soát quyền ở phía server/DB.
 - **Bẫy tên miền:** `https://novemore-staging.vercel.app` hiện đang trỏ tới Supabase **Production** (`mnoaodcjlelzgjmvremz`), **KHÔNG phải** Supabase Staging (`aiovnjaitjtxnyumkohd`). Tuyệt đối không chạy thử nghiệm phá hủy hoặc test bật/tắt hook trên domain này.
 - **Protection Gap Window (`Merged ≠ Rolled out`):** Việc merge PR 6.1 vào `main` và deploy Vercel **không tự động** cài hoặc bật Postgres Auth Hook trên Supabase Dashboard. Luôn tồn tại khoảng trống bảo vệ cho tới khi hoàn tất chạy tay `auth_hardening_hook.sql` và bật hook trên Dashboard đúng môi trường.
 

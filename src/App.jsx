@@ -45,19 +45,37 @@ const FEATURE_TABS = ['tarot', 'photobooth', 'leaderboard'];
 
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import AuthScreen from './components/AuthScreen';
+import LegalPage, { resolveLegalRoute } from './components/LegalPage';
 export default function App() {
+  const [pathname, setPathname] = useState(() =>
+    typeof window === 'undefined' ? '/' : window.location.pathname
+  );
+  useEffect(() => {
+    const onPopState = () => setPathname(window.location.pathname);
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+  const navigate = useCallback((to) => {
+    if (window.location.pathname !== to) {
+      window.history.pushState({}, '', to);
+      setPathname(to);
+      window.scrollTo(0, 0);
+    }
+  }, []);
+  const legalType = resolveLegalRoute(pathname);
+  if (legalType) return <LegalPage type={legalType} onNavigate={navigate} />;
   return (
     <AuthProvider>
-      <Gate />
+      <Gate onNavigate={navigate} />
     </AuthProvider>
   );
 }
-function Gate() {
+function Gate({ onNavigate }) {
   const { authLoading, user } = useAuth();
   if (authLoading) return <p>Đang đăng nhập…</p>;
-  return user ? <Workspace key={user.id} id={user.id} /> : <AuthScreen />;
+  return user ? <Workspace key={user.id} id={user.id} onNavigate={onNavigate} /> : <AuthScreen onNavigate={onNavigate} />;
 }
-function Workspace({ id }) {
+function Workspace({ id, onNavigate }) {
   const { signOut } = useAuth();
   const [data, setData] = useState(null);
   const [failed, setFailed] = useState(false);
@@ -362,6 +380,7 @@ function Workspace({ id }) {
                     onClearApiKey={handleClearApiKey}
                     onReset={handleReset}
                     onUnpaired={handleUnpaired}
+                    onNavigate={onNavigate}
                     notify={notify}
                   />
                 </>

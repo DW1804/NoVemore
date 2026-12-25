@@ -18,6 +18,7 @@ test('PR 6.1 auth_before_user_created hook is fail-closed, least-privilege, and 
 
   await db.exec('create role anon; create role authenticated; create role supabase_auth_admin;');
   await db.exec(upSql);
+  await db.exec(upSql); // UP idempotent
 
   const callHook = async (payload) => {
     const res = await db.query('select public.auth_before_user_created($1::jsonb) as out', [
@@ -55,6 +56,7 @@ test('PR 6.1 auth_before_user_created hook is fail-closed, least-privilege, and 
     { user: { app_metadata: { provider: 'google', providers: ['google\n'] } } },
     { user: { app_metadata: { provider: 'google', providers: ['email', 'google'] } } },
     { user: { app_metadata: { provider: 'google', providers: [] } } },
+    ...[null, {}, true, 1, 'google'].map((providers) => ({ user: { app_metadata: { provider: 'google', providers } } })),
     { user: { app_metadata: { provider: 'github', providers: ['github'] } } },
     { user: { app_metadata: {} } },
     { provider: 'google' }, // top-level provider must NOT bypass nested app_metadata check
@@ -78,6 +80,7 @@ test('PR 6.1 auth_before_user_created hook is fail-closed, least-privilege, and 
   // Verify DOWN cleanly removes function and UP can be re-applied (Tắt -> DOWN -> UP)
   await db.exec('reset role');
   await db.exec(downSql);
+  await db.exec(downSql); // DOWN idempotent
   const existsAfterDown = await db.query(
     "select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname = 'auth_before_user_created'",
   );
@@ -98,6 +101,8 @@ test('PR 6.1 AuthScreen removes email signup UI and keeps generic Vietnamese err
   assert.doesNotMatch(authScreen, /Email này đã được đăng ký/);
   assert.match(authScreen, /signInWithGoogle/);
   assert.match(authScreen, /signInWithEmail/);
+  assert.match(authScreen, /href="\/privacy"/);
+  assert.match(authScreen, /href="\/terms"/);
 
   const authContext = readFileSync('src/contexts/AuthContext.jsx', 'utf8');
   assert.doesNotMatch(authContext, /supabase\.auth\.signUp/);

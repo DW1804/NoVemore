@@ -5,7 +5,7 @@
 
 begin;
 
-revoke execute on function public.auth_before_user_created(jsonb) from supabase_auth_admin;
+-- DROP cũng xóa các quyền gắn với hàm; chạy DOWN lần nữa vẫn an toàn.
 drop function if exists public.auth_before_user_created(jsonb);
 
 commit;
