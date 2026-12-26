@@ -119,3 +119,27 @@ Chỉ đóng Phase 5 và mở Phase 6 khi đủ bằng chứng Production và ho
 | Hồi quy 1–6 (Google Login, ghép/hủy, checklist/điểm, reconnect, Story PNG/chia sẻ/hủy, lịch sử Tarot) | CHƯA TEST | |
 
 Không merge khi còn ca bắt buộc FAIL/CHƯA TEST. Rollout Production chỉ chạy tay sau merge; ghi thời điểm riêng. Rollback DB DOWN trước khi revert App.
+
+## 6. PR 7.1 — AI Tarot (Draft / HOLD)
+
+Dot review độc lập và tất cả ca trên cùng SHA Preview / Staging `aiovnjaitjtxnyumkohd` phải PASS trước merge. Hai ca Phase 5 vẫn CHƯA TEST, không miễn kiểm tra Phase 7.
+
+| Ca nghiệm thu | Kết quả | SHA và bằng chứng |
+| --- | --- | --- |
+| CI, test, build, Deno check, quét secret và dọn BYOK giữ settings/lịch sử | CHƯA TEST | |
+| JWT thiếu/sai 401, giả user_id, origin 403 và preflight | CHƯA TEST | |
+| Payload sai 400 trước quota, Unicode và rút 1/3 lá trên màn hình 390px | CHƯA TEST | |
+| Trên 3 request song song chỉ 3 gọi AI, 429 Offline 0/3, reset ICT | CHƯA TEST | |
+| Lỗi Gemini, body chậm, hoàn lượt, đối soát refund lỗi, timeout 15s/20s | CHƯA TEST | |
+| AI và Offline +8 đúng một lần mỗi lượt, retry, đổi tab, rút mới | CHƯA TEST | |
+| UP/DOWN/UP, ACL/RLS và bảo toàn tarot_sessions | CHƯA TEST | |
+| Google Login | CHƯA TEST | |
+| Ghép và hủy ghép đôi | CHƯA TEST | |
+| Checklist và điểm | CHƯA TEST | |
+| Phục hồi kết nối | CHƯA TEST | |
+| Story 9:16 | CHƯA TEST | |
+| Lịch sử Tarot, xem và xóa | CHƯA TEST | |
+
+**Chặn rollout Production** vì Privacy còn mô tả BYOK. Cần PR pháp lý riêng và phê duyệt disclosure cho luồng gửi dữ liệu tới Gemini trước khi bật AI.
+
+Rollback App về Offline và xác nhận hết traffic → gỡ Edge → SQL DOWN, giữ nguyên tarot_sessions.

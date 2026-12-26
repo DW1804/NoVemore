@@ -1,6 +1,8 @@
+import DataService from '../services/DataService';
+import { normalizeTarotCards, validateTarotPayload } from '../lib/tarotValidation';
 import TarotHistory from './TarotHistory';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Bot, Sparkles, KeyRound, Loader2, RefreshCw, Shuffle, Wand2, ChevronRight, Moon, Info } from 'lucide-react';
+import { Bot, Loader2, Sparkles, RefreshCw, Shuffle, Wand2, Moon, Info } from 'lucide-react';
 import PageHeader from './PageHeader';
 import { POSITIONS, SUGGESTED_QUESTIONS, TAROT_CARDS, TAROT_BY_ID } from '../data/tarot';
 import { requestReading } from '../services/TarotService';
@@ -115,7 +117,7 @@ function CardFace({ item, position, revealed, index }) {
   );
 }
 
-export default function TarotTab({ user, apiKey, model, onDelete, onSession, onOpenSettings, onBack }) {
+export default function TarotTab({ user, onDelete, onSession, onBack }) {
   const [revision, setRevision] = useState(0);
   const [step, setStep] = useState('ask');
   const [question, setQuestion] = useState('');
@@ -131,7 +133,13 @@ export default function TarotTab({ user, apiKey, model, onDelete, onSession, onO
     timers.current = [];
   };
 
-  useEffect(() => clearTimers, []);
+  const busy = useRef(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  useEffect(() => () => {
+    clearTimers();
+    requestId.current++;
+  }, []);
 
   const positions = useMemo(() => (spread === 1 ? ['single'] : ['past', 'present', 'future']), [spread]);
 
@@ -143,12 +151,9 @@ export default function TarotTab({ user, apiKey, model, onDelete, onSession, onO
     const result = await requestReading({
       question: payload.question,
       cards: payload.cards.map((card, index) => ({ ...card, position: positions[index] })),
-      apiKey,
-      model,
       userName: user.name,
       partnerName: user.partnerName,
-      status: user.status,
-    });
+    }, DataService.requestTarot);
 
     if (requestId.current !== id) return;
     setReading({ loading: false, ...result });
@@ -164,16 +169,24 @@ export default function TarotTab({ user, apiKey, model, onDelete, onSession, onO
         name: TAROT_BY_ID[card.cardId].name,
       })),
     });
+    if (requestId.current !== id) return;
+    busy.current = false;
+    setSaving(false);
     if (saved) setRevision(value => value + 1);
   };
 
   const draw = (event) => {
     event?.preventDefault();
-    const trimmed = question.trim();
-    if (!trimmed) return;
+    if (busy.current) return;
 
     clearTimers();
     const cards = pickRandom(spread);
+    const checked = validateTarotPayload({ question, cards: normalizeTarotCards(cards) });
+    if (!checked.valid) return setError(checked.error);
+    const trimmed = checked.question;
+    setError('');
+    busy.current = true;
+    setSaving(true);
     setDrawn(cards);
     setRevealed(0);
     setStep('draw');
@@ -193,6 +206,7 @@ export default function TarotTab({ user, apiKey, model, onDelete, onSession, onO
   };
 
   const again = () => {
+    if (busy.current) return;
     clearTimers();
     setStep('ask');
     setDrawn([]);
@@ -205,21 +219,8 @@ export default function TarotTab({ user, apiKey, model, onDelete, onSession, onO
       <PageHeader
         eyebrow="Phase 2 · Tarot"
         title="Bói Tarot tình yêu"
-        desc="Hỏi một điều bạn đang phân vân, rút bài, rồi đọc phần luận giải. Không cần API key vẫn chạy được."
+        desc="Hỏi một điều bạn đang phân vân, rút bài, rồi đọc phần luận giải."
         onBack={onBack}
-        right={
-          <div className="hidden items-center gap-1.5 rounded-full bg-white/80 px-3 py-1.5 text-[11px] font-semibold text-cocoa-500 shadow-card ring-1 ring-white sm:flex">
-            {apiKey ? (
-              <>
-                <Sparkles className="h-3.5 w-3.5 text-blush-400" /> Gemini đã kết nối
-              </>
-            ) : (
-              <>
-                <Bot className="h-3.5 w-3.5 text-lilac-400" /> Chế độ có sẵn
-              </>
-            )}
-          </div>
-        }
       />
 
       <TarotHistory revision={revision} onDelete={onDelete} />
@@ -233,6 +234,7 @@ export default function TarotTab({ user, apiKey, model, onDelete, onSession, onO
             <label className="mb-2 flex items-center gap-1.5 text-[11.5px] font-bold uppercase tracking-wide text-cocoa-400">
               <Wand2 className="h-3.5 w-3.5 text-blush-400" /> Câu hỏi của bạn
             </label>
+            {error && <p role="alert">{error}</p>}
             <textarea
               value={question}
               onChange={(event) => setQuestion(event.target.value)}
@@ -293,32 +295,12 @@ export default function TarotTab({ user, apiKey, model, onDelete, onSession, onO
 
             <button
               type="submit"
-              disabled={!question.trim()}
+              disabled={saving || !question.trim()}
               className="mt-4 flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-lilac-400 to-blush-400 px-5 py-3.5 text-sm font-semibold text-white shadow-soft transition hover:brightness-105 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-45"
             >
               <Shuffle className="h-4 w-4" /> Xáo bài và rút {spread === 1 ? '1 lá' : '3 lá'}
             </button>
           </form>
-
-          {!apiKey && (
-            <div className="flex items-start gap-2.5 rounded-3xl border border-lilac-100 bg-lilac-50/70 p-4">
-              <Info className="mt-0.5 h-4 w-4 shrink-0 text-lilac-400" />
-              <div className="flex-1">
-                <p className="text-[12.5px] font-semibold text-cocoa-700">Bạn đang ở chế độ luận giải có sẵn</p>
-                <p className="mt-0.5 text-[11.5px] leading-relaxed text-cocoa-500">
-                  Nội dung được sinh từ chính bộ bài và câu hỏi của bạn — đủ để cảm nhận. Muốn luận giải sâu hơn bằng
-                  Gemini, thêm API key cá nhân (miễn phí).
-                </p>
-                <button
-                  onClick={onOpenSettings}
-                  className="mt-2 inline-flex items-center gap-1.5 rounded-xl bg-white px-3 py-1.5 text-[11.5px] font-bold text-lilac-500 shadow-card transition hover:bg-lilac-50"
-                >
-                  <KeyRound className="h-3.5 w-3.5" /> Thêm Gemini API key
-                  <ChevronRight className="h-3 w-3" />
-                </button>
-              </div>
-            </div>
-          )}
         </div>
       )}
 
@@ -360,7 +342,7 @@ export default function TarotTab({ user, apiKey, model, onDelete, onSession, onO
                     }`}
                   >
                     {reading.source === 'ai' ? <Sparkles className="h-3 w-3" /> : <Bot className="h-3 w-3" />}
-                    {reading.loading ? 'Đang viết…' : reading.source === 'ai' ? 'Gemini AI' : 'Có sẵn'}
+                    {reading.loading ? 'Đang viết…' : reading.source === 'ai' ? 'Gemini AI' : 'Offline'}
                   </span>
                 </div>
 
@@ -374,7 +356,7 @@ export default function TarotTab({ user, apiKey, model, onDelete, onSession, onO
                       />
                     ))}
                     <p className="pt-1 text-[11.5px] text-cocoa-400">
-                      {apiKey ? 'Gemini đang đọc bộ bài của bạn…' : 'Đang ghép luận giải từ bộ bài…'}
+                      Đang luận giải bộ bài của bạn…
                     </p>
                   </div>
                 ) : (
@@ -383,19 +365,21 @@ export default function TarotTab({ user, apiKey, model, onDelete, onSession, onO
 
                 {reading.note && (
                   <p className="mt-3 rounded-2xl bg-cream-100 px-3.5 py-2.5 text-[11.5px] leading-relaxed text-cocoa-500">
-                    {reading.source === 'ai' ? `Model: ${reading.note}` : reading.note}
+                    {reading.note}
                   </p>
                 )}
               </div>
 
               <div className="grid gap-2.5 sm:grid-cols-2">
                 <button
+                  disabled={saving}
                   onClick={again}
                   className="flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-lilac-400 to-blush-400 px-5 py-3.5 text-sm font-semibold text-white shadow-soft transition hover:brightness-105 active:scale-[0.99]"
                 >
                   <RefreshCw className="h-4 w-4" /> Hỏi câu khác
                 </button>
                 <button
+                  disabled={saving}
                   onClick={() => draw()}
                   className="flex items-center justify-center gap-2 rounded-2xl border border-lilac-200 bg-white px-5 py-3.5 text-sm font-semibold text-lilac-500 shadow-card transition hover:bg-lilac-50 active:scale-[0.99]"
                 >
