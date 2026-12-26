@@ -7,7 +7,7 @@ const VALID_POSITIONS = new Set(['single', 'past', 'present', 'future']);
 export function sanitizeTarotQuestion(input) {
   if (typeof input !== 'string') return '';
   return input
-    .replace(/[\u00A0\u200B-\u200D\uFEFF]/g, ' ')
+    .replace(/[\u0085\u00A0\u200B\uFEFF]/g, ' ')
     .replace(/[\t\r\n]+/g, ' ')
     .trim();
 }
@@ -37,7 +37,7 @@ export function validateTarotPayload(body) {
   if (!question) {
     return { valid: false, error: 'Câu hỏi không được để trống.' };
   }
-  if (question.length > TAROT_QUESTION_MAX_LENGTH) {
+  if (Array.from(question).length > TAROT_QUESTION_MAX_LENGTH) {
     return { valid: false, error: `Câu hỏi quá dài (tối đa ${TAROT_QUESTION_MAX_LENGTH} ký tự).` };
   }
 

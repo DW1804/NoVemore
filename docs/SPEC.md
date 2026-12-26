@@ -5,7 +5,7 @@
 - **Cập nhật lần cuối:** `2026-12-26`
 - **Trạng thái Phase 5:** `GO WITH CONDITIONS` (`8 PASS`, `0 FAIL`, `2 CHƯA TEST` — giữ nguyên nguyên trạng, **không** kế thừa ngoại lệ sang Phase 7)
 - **Trạng thái Phase 6:** `GO` — hoàn tất merge và rollout Production
-- **Trạng thái Phase 7 / PR 7.1 (Server-side AI Tarot):** `Ready to Implement` *(ưu tiên số 1 trước khi mở rộng tính năng mới)*
+- **Trạng thái Phase 7 / PR 7.1 (Server-side AI Tarot):** `Draft / HOLD` *(ưu tiên số 1 trước khi mở rộng tính năng mới)*
 
 ---
 
@@ -105,6 +105,7 @@
    - Hết lượt (`429`): `{ source: 'quota_exceeded', remaining_quota: 0, message }` → UI hiển thị rõ *"Còn 0/3 lượt AI hôm nay — đang hiển thị luận giải Offline"*.
 
 ### 4.4 Tách Merge khỏi Rollout Production & Thứ tự Rollback
+- **Blocker Production:** Privacy còn mô tả BYOK. Phải có PR pháp lý riêng và disclosure được duyệt trước khi bật AI.
 - **Tránh lỗi `404` diện rộng khi Vercel tự deploy `main`:**
   - **Phương án chuẩn:** Chủ dự án chạy tay SQL `UP` + đặt Secrets (`GEMINI_API_KEY`, `ALLOWED_ORIGINS`) + deploy Edge Function `tarot-reading` lên Production `mnoaodcjlelzgjmvremz` **trước hoặc ngay sát lúc merge** PR 7.1 (vì Edge Function độc lập, không ảnh hưởng UI cũ đang live).
   - Nếu chưa kịp deploy Edge Function Production lúc merge, bắt buộc gắn trạng thái **`Merged (Chưa bật AI Server Production)`** và không ghi `PR 7.1 đã rollout` cho tới khi xác nhận live trên `https://novemore-staging.vercel.app`.
@@ -132,6 +133,24 @@ Chỉ đề nghị merge khi **100%** các ca sau đều `PASS` trên cùng mộ
 * **Chặn Google OAuth trong WebView (Zalo/Messenger):** Chính sách bảo mật của Google chặn đăng nhập OAuth trong trình duyệt nhúng; cần giữ cảnh báo hướng dẫn người dùng mở bằng Safari/Chrome.
 * **Hành vi tải file & font trên iOS Safari:** Canvas `9:16` cần đảm bảo font đã load xong trước khi vẽ và ưu tiên `navigator.share` vì `<a download>` thường bị mở sang tab mới trên iOS.
 
+
+---
+
+### 3.1. Đồng bộ cặp đôi và tiêu chí nghiệm thu R1
+
+| Thao tác | Tín hiệu khiến máy còn lại tải lại dữ liệu |
+| --- | --- |
+| Thêm, tick hoặc bỏ tick | Client nghe `INSERT` và `UPDATE` trên `checklist_items` với `couple_id=eq.<couple_id>`. Thay đổi `is_completed` còn kích hoạt `task_score`. |
+| Xóa | Trong cùng giao dịch, trigger `task_score` gọi `public.score_event()` lấy `OLD.couple_id` ở phía PostgreSQL. Hàm luôn cập nhật cặp chưa giải tán, kể cả khi xóa việc chưa tick và mức thay đổi điểm bằng 0. Client nghe `UPDATE` trên `couples` với `id=eq.<couple_id>`. RLS có thể khiến payload `DELETE` chỉ có khóa chính dù bật `REPLICA IDENTITY FULL`. |
+| Đổi điểm, ngày bắt đầu hoặc kích hoạt cặp | Cùng kênh `UPDATE` của `couples`. |
+| Hủy ghép đôi | Khi `status = 'dissolved'`, RLS có thể ẩn cặp cũ. Client nghe `UPDATE` trên `profiles` với `id=eq.<user_id>`. Khi liên kết thay đổi, ứng dụng bỏ dữ liệu cũ trước khi đọc lại hồ sơ. |
+
+Khi trang hiển thị, client gom tín hiệu trong 150 ms. `App.jsx` thay dữ liệu bằng snapshot mới, bỏ phản hồi cũ và xếp lịch đọc lại nếu đang ghi hoặc tải. Khi kết nối lại, trở lại tab hoặc cửa sổ nhận focus, ứng dụng đồng bộ lại.
+
+1. Hai tài khoản trên hai thiết bị phải thấy thay đổi trong **dưới 2 giây**, không F5. Đo riêng xóa việc đã tick và **xóa việc chưa tick**.
+2. Điểm `intimacy_points` chỉ thay đổi một lần theo nghiệp vụ. Xóa việc chưa tick giữ nguyên điểm. Không lặp mục hoặc giật giao diện.
+3. Polling 15 giây vẫn chạy định kỳ khi trang hiển thị để phục hồi nếu mất sự kiện. Cập nhật nhờ polling **không được tính PASS**, kể cả khi trùng lúc đo.
+4. Khi hủy thành công, hai máy phải thoát ngay khỏi không gian cũ. Nếu đọc lại lỗi, “Thử lại” chỉ tải dữ liệu. Khi đổi cặp, đăng xuất hoặc unmount, hủy bộ hẹn giờ và gọi `removeChannel`.
 
 ---
 

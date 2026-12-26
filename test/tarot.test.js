@@ -38,7 +38,7 @@ test('tarot card normalization and legacy BYOK cleanup', () => {
   const normalized = normalizeTarotCards([{ cardId: 5, reversed: true }]);
   assert.deepEqual(normalized, [{ card_id: 5, is_reversed: true, position: 'single' }]);
 
-  const { cleaned, changed } = stripLegacyByokFields({ geminiApiKey: 'AIza123', geminiModel: 'auto', poseGuide: true });
+  const { cleaned, changed } = stripLegacyByokFields({ geminiApiKey: 'legacy', geminiModel: 'auto', poseGuide: true });
   assert.equal(changed, true);
   assert.deepEqual(cleaned, { poseGuide: true });
 });
