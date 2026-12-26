@@ -1,6 +1,7 @@
 import { watchCouple } from './coupleSync';
 import { supabase } from '../lib/supabaseClient';
 import { validateCouncilComment, validateCouncilPost, parseCouncilError } from '../lib/councilValidation';
+import { stripLegacyByokFields } from '../lib/tarotValidation';
 
 const KEYS = { settings: 'novemore.v2.settings' };
 const CHECK_POINTS = 5;
@@ -10,8 +11,6 @@ const PHOTO_POINTS = 10;
 const TAROT_HISTORY_LIMIT = 20;
 
 const DEFAULT_SETTINGS = {
-  geminiApiKey: '',
-  geminiModel: 'auto',
   poseGuide: true,
   frameId: 'pastel',
 };
@@ -187,25 +186,15 @@ const DataService = {
   },
   getSettings() {
     const stored = read(KEYS.settings, {});
-    return { ...DEFAULT_SETTINGS, ...stored };
+    const { cleaned, changed } = stripLegacyByokFields(stored);
+    if (changed) writeStored(KEYS.settings, cleaned);
+    return { ...DEFAULT_SETTINGS, ...cleaned };
   },
 
   saveSettings(patch) {
     const settings = DataService.getSettings();
     for (const key of Object.keys(DEFAULT_SETTINGS)) if (key in patch) settings[key] = patch[key];
     return write(KEYS.settings, settings);
-  },
-
-  getApiKey() {
-    return DataService.getSettings().geminiApiKey;
-  },
-
-  saveApiKey(key) {
-    return DataService.saveSettings({ geminiApiKey: String(key || '').trim() });
-  },
-
-  clearApiKey() {
-    return DataService.saveSettings({ geminiApiKey: '', geminiModel: DEFAULT_SETTINGS.geminiModel });
   },
 
   getCouncilPosts() {

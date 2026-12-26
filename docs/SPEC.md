@@ -1,101 +1,131 @@
-## Bản Đặc Tả Kỹ Thuật (SPEC.md) — Phase 5: Closed Beta Deploy, Realtime Core & Quick Wins
+# SPEC — NoVemore
 
-### 1. Mục tiêu & Kiến trúc Tổng thể
-
-Đưa **NoVemore** (`D:/NoVemore`) từ bản chạy local lên môi trường **Production HTTPS (Closed Beta)** ổn định trên thiết bị di động thật, sau đó nâng cấp trải nghiệm đồng bộ tức thì (không cần tải lại trang) và bổ sung 2 tính năng hoàn thiện UX (Photobooth Story `9:16`, Lịch sử Tarot).
-
-Kiến trúc chia làm **2 chặng độc lập có cổng kiểm duyệt (Gate)** để không chồng tính năng mới lên lỗi thiết bị thật:
-
-* **Chặng 5A — Deploy Closed Beta & Ổn định Mobile:** Không thêm tính năng mới. Chỉ bổ sung cấu hình điều hướng SPA, đưa lên Vercel HTTPS, khóa an toàn Auth/Tarot cho môi trường public, và vá sạch lỗi thực tế trên iOS Safari / Android Chrome.
-* **Chặng 5B — Realtime Core & Quick Wins:** Chỉ mở khi Chặng 5A đạt chuẩn trên 2 điện thoại thật. Tập trung vào đồng bộ thời gian thực qua Supabase Realtime, xuất ảnh Story `9:16` hỗ trợ chia sẻ gốc (Web Share API), và giao diện xem lại 20 lượt Tarot từ bảng `tarot_sessions` đã có sẵn.
-
-
+- **Repo:** `DW1804/NoVemore` (`D:/NoVemore`)
+- **Mốc `main` hiện hành:** `c57edbe212e97a362804bd7cf5775a6c21de5774` (sau Phase 6: PR #9, #10, #11, #12 đã merge & rollout Production)
+- **Cập nhật lần cuối:** `2026-12-26`
+- **Trạng thái Phase 5:** `GO WITH CONDITIONS` (`8 PASS`, `0 FAIL`, `2 CHƯA TEST` — giữ nguyên nguyên trạng, **không** kế thừa ngoại lệ sang Phase 7)
+- **Trạng thái Phase 6:** `GO` — hoàn tất merge và rollout Production
+- **Trạng thái Phase 7 / PR 7.1 (Server-side AI Tarot):** `Ready to Implement` *(ưu tiên số 1 trước khi mở rộng tính năng mới)*
 
 ---
 
-### 2. Tech Stack & Hạ tầng Bổ sung
+## 1. Tổng quan sản phẩm, Tech Stack & Nguyên tắc kiến trúc
 
-* **Hosting & CI/CD:** Vercel (kết nối trực tiếp repo GitHub `DW1804/NoVemore`, nhánh `main`, tự động cấp chứng chỉ HTTPS và deploy khi có commit mới).
+**NoVemore** là ứng dụng web dành cho các cặp đôi và người đang tìm hiểu, giúp tăng độ gần gũi qua các công cụ tương tác hằng ngày và không gian cộng đồng tư vấn.
 
+### 1.1 Tech Stack
+- **Frontend:** React (Vite), Tailwind CSS, `lucide-react`
+- **Backend-as-a-Service:** Supabase (Auth Email login cũ + Google OAuth 2.0, PostgreSQL, Row Level Security, RPC Functions, Realtime `postgres_changes`, **Edge Functions Deno/TypeScript**)
+- **SDK:** `@supabase/supabase-js`
+- **Hosting & CI/CD:** Vercel (HTTPS, Preview theo nhánh PR + Production nhánh `main`)
 
-* **Realtime Engine:** Supabase Realtime (`postgres_changes`). Preview ưu tiên Supabase Staging riêng. Production dùng `mnoaodcjlelzgjmvremz`. Xem [quy trình nghiệm thu](RELEASE_CHECKLIST.md).
-
-
-* **Chia sẻ & Đồ họa Client:** HTML5 Canvas (`1080x1920` cho khung `9:16`) kết hợp Web Share API (`navigator.share` với `files`) và fallback tải `.png`.
-* **Bảo mật & Cấu hình:**
-* Tuyệt đối giữ nguyên nguyên tắc chỉ dùng `VITE_SUPABASE_URL` và `VITE_SUPABASE_ANON_KEY` (Publishable key) ở client.
-
-
-* Giữ Google OAuth Consent Screen ở trạng thái **Testing** (cấp quyền theo danh sách *Test users*) trong suốt đợt Closed Beta.
-* Giữ khóa BYOK Gemini API cục bộ trên `localStorage`, đặt gọn trong mục *Cài đặt nâng cao* và mặc định chạy chế độ Offline Demo cho người dùng chưa nhập key.
-
-
-
-
-
----
-
-### 3. Thiết kế Luồng Dữ liệu & Thành phần Kỹ thuật
-
-| Phân hệ | Thiết kế Kiến trúc & Luồng dữ liệu | Tiêu chí Nghiệm thu (Acceptance Criteria) |
-| --- | --- | --- |
-| **SPA Routing & Deploy (5A)** | Bổ sung `vercel.json` cấu hình rewrite mọi đường dẫn về `/index.html`. Cập nhật `Site URL` và `Redirect URLs` trên Supabase khớp domain Vercel. | Tải lại trang (F5) hoặc quay về từ Google OAuth trên domain HTTPS không gặp lỗi 404; không lộ `.env` hay secret key. |
-| **Mobile Compatibility (5A)** | Rà soát quyền camera `getUserMedia`, vùng an toàn (`env(safe-area-inset-bottom)`) cho `BottomNav`, và hiển thị banner gợi ý mở bằng trình duyệt ngoài nếu phát hiện WebView (Zalo/Messenger) chặn Google OAuth. | Chạy mượt trên iOS Safari và Android Chrome ở khung `390px`; không bị thanh địa chỉ che nút; chụp và xuất ảnh Photobooth thành công. |
-| **SQL Realtime Publication (5B)** | `supabase/phase5_realtime.sql` bổ sung các bảng còn thiếu vào `supabase_realtime` gồm `checklist_items`, `couples` và `profiles` (chỉ `id`, `couple_id` khi thêm mới). Bật `REPLICA IDENTITY FULL` cho `checklist_items`. | Chạy lại an toàn, giữ nguyên dữ liệu và RLS. Kiểm tra riêng trigger `task_score` từ `schema.sql`. |
-| **Realtime Sync Engine (5B)** | `DataService.watchCouple` gọi `src/services/coupleSync.js`. Kênh nhận tín hiệu rồi tải lại dữ liệu qua `DataService.snapshot`. | Mỗi thay đổi checklist và điểm phải hiện trên máy kia trong **dưới 2 giây**. Áp dụng đầy đủ tiêu chí mục 3.1. |
-| **Photobooth Story `9:16` (5B)** | Bổ sung tùy chọn tỷ lệ khung xuất dọc `1080x1920` (nền Pastel đồng bộ theme + dải 3 ảnh + ngày chụp + watermark NoVemore) dựa trên bộ vẽ Canvas sẵn có. Nút xuất ưu tiên gọi `navigator.share` kèm file ảnh, fallback sang tải `.png`. | Ảnh xuất ra sắc nét, không bị méo tỷ lệ hay cắt chữ trên iOS/Android; bấm nút Chia sẻ trên điện thoại mở được bảng chia sẻ gốc của hệ điều hành. |
-| **UI Lịch sử Tarot (5B)** | Tận dụng hàm đọc/xóa `tarot_sessions` (tối đa 20 lượt gần nhất) trong `DataService.js`. Hiển thị danh sách rút gọn (ngày giờ, câu hỏi, kiểu trải bài) và modal/drawer xem chi tiết các lá bài + lời giải. | Xem lại được đầy đủ 20 lượt đã lưu trên Supabase; xóa được lượt cũ; xử lý đẹp trạng thái trống (chưa có lượt nào) trên cả Desktop và Mobile `390px`. |
-
-
-### 3.1. Đồng bộ cặp đôi và tiêu chí nghiệm thu R1
-
-| Thao tác | Tín hiệu khiến máy còn lại tải lại dữ liệu |
-| --- | --- |
-| Thêm, tick hoặc bỏ tick | Client nghe `INSERT` và `UPDATE` trên `checklist_items` với `couple_id=eq.<couple_id>`. Thay đổi `is_completed` còn kích hoạt `task_score`. |
-| Xóa | Trong cùng giao dịch, trigger `task_score` gọi `public.score_event()` lấy `OLD.couple_id` ở phía PostgreSQL. Hàm luôn cập nhật cặp chưa giải tán, kể cả khi xóa việc chưa tick và mức thay đổi điểm bằng 0. Client nghe `UPDATE` trên `couples` với `id=eq.<couple_id>`. RLS có thể khiến payload `DELETE` chỉ có khóa chính dù bật `REPLICA IDENTITY FULL`. |
-| Đổi điểm, ngày bắt đầu hoặc kích hoạt cặp | Cùng kênh `UPDATE` của `couples`. |
-| Hủy ghép đôi | Khi `status = 'dissolved'`, RLS có thể ẩn cặp cũ. Client nghe `UPDATE` trên `profiles` với `id=eq.<user_id>`. Khi liên kết thay đổi, ứng dụng bỏ dữ liệu cũ trước khi đọc lại hồ sơ. |
-
-Khi trang hiển thị, client gom tín hiệu trong 150 ms. `App.jsx` thay dữ liệu bằng snapshot mới, bỏ phản hồi cũ và xếp lịch đọc lại nếu đang ghi hoặc tải. Khi kết nối lại, trở lại tab hoặc cửa sổ nhận focus, ứng dụng đồng bộ lại.
-
-1. Hai tài khoản trên hai thiết bị phải thấy thay đổi trong **dưới 2 giây**, không F5. Đo riêng xóa việc đã tick và **xóa việc chưa tick**.
-2. Điểm `intimacy_points` chỉ thay đổi một lần theo nghiệp vụ. Xóa việc chưa tick giữ nguyên điểm. Không lặp mục hoặc giật giao diện.
-3. Polling 15 giây vẫn chạy định kỳ khi trang hiển thị để phục hồi nếu mất sự kiện. Cập nhật nhờ polling **không được tính PASS**, kể cả khi trùng lúc đo.
-4. Khi hủy thành công, hai máy phải thoát ngay khỏi không gian cũ. Nếu đọc lại lỗi, “Thử lại” chỉ tải dữ liệu. Khi đổi cặp, đăng xuất hoặc unmount, hủy bộ hẹn giờ và gọi `removeChannel`.
+### 1.2 Kỷ luật dữ liệu & Bảo mật mặc định
+- **Tách lớp truy cập dữ liệu:** Mọi thao tác đọc/ghi dữ liệu đi qua `src/services/DataService.js` (Realtime quản lý tập trung qua service/hook chuyên biệt). Không gọi trực tiếp DB hoặc `localStorage` rải rác trong UI.
+- **Không lưu ảnh Photobooth:** Chỉ lưu bộ đếm số dải đã tạo trong `activity_counters`.
+- **Khóa bí mật & biến môi trường:**
+  - Frontend **chỉ** dùng `VITE_SUPABASE_URL` và `VITE_SUPABASE_ANON_KEY` (publishable key `sb_publishable_...`).
+  - `GEMINI_API_KEY` và `ALLOWED_ORIGINS` lưu **duy nhất** trong **Supabase Secrets** (tách riêng Staging & Production).
+  - Tuyệt đối không sửa/commit `.env`, không đưa `service_role`, `sb_secret_`, `GEMINI_API_KEY`, hoặc `VITE_GEMINI_API_KEY` vào frontend.
+- **RLS mặc định:** Bật Row Level Security trên toàn bộ bảng dữ liệu.
 
 ---
 
-### 4. Danh sách Công việc Thực thi (T1 – T8)
+## 2. Trạng thái Baseline đã rollout (Phase 1–6)
 
-**Chặng 5A — Deploy Closed Beta & Mobile Bugfix**
+### 2.1 Các PR đã hoàn tất ở Phase 6 (`main` tại `c57edbe2`)
+- **PR #9:** Bổ sung trang pháp lý `/privacy`, `/terms` và thông tin hỗ trợ chính thức (tương thích `vercel.json`).
+- **PR #10:** Bổ sung unit test (`15/15` unit test PASS, build PASS).
+- **PR #11 (Auth Hardening — Nhánh B):** Chặn đăng ký Email mới phía server bằng `Before User Created` Postgres Auth Hook; giữ Google signup và Email login cũ. Production Hook đã `ENABLED`. *(Giữ nguyên Accepted Risk: không thêm allowlist ở giai đoạn này.)*
+- **PR #12 (Chống spam Hội đồng ở DB):** Giới hạn bài viết `30s / 5 bài mỗi giờ`, bình luận `10s / 15 bình luận mỗi giờ`, khóa chống race condition, bảo vệ điểm thân thiết `+5`, giữ ẩn danh với người đọc qua `council_feed`. Production migration thành công, RLS bật, 2 trigger hoạt động, 4 CHECK hợp lệ, bài viết cũ còn nguyên.
+- **Nghiệm thu:** `15/15` unit test, build PASS, `6/6` hồi quy Preview, migration `UP/DOWN/UP` Staging PASS; đã dọn dữ liệu thử. Không test phá hủy Production.
 
-1. **T1 (Chuẩn bị Hạ tầng Deploy & An toàn Tarot):** Tạo `vercel.json` (SPA rewrite), kiểm tra gọn mục nhập BYOK Gemini Key trong *Cài đặt nâng cao* (mặc định Offline Demo), bổ sung banner cảnh báo mở trình duyệt ngoài nếu phát hiện in-app WebView, chạy `npm run build`.
-2. **T2 (Cấu hình Production & Deploy — Thao tác Dashboard):** Kết nối repo GitHub với Vercel, khai báo `VITE_SUPABASE_URL` và `VITE_SUPABASE_ANON_KEY`, cập nhật `Site URL` & `Redirect URLs` trên Supabase, kiểm tra danh sách *Test users* Google OAuth và thiết lập *Confirm email*.
-3. **T3 (Kiểm định Thiết bị thật & Vá lỗi Mobile — Gate 5A):** Test thực tế trên iOS Safari và Android Chrome (Google Login, Ghép đôi 2 máy, Camera & tải ảnh Photobooth, giao diện `390px`). Vá dứt điểm các lỗi phát sinh trước khi mở Chặng 5B.
-
-**Chặng 5B — Realtime Core & Quick Wins**
-4. **T4 (Migration SQL Realtime):** Kiểm tra `task_score` và `score_event()` đã có trong schema, rồi chạy `supabase/phase5_realtime.sql` riêng trên từng môi trường theo checklist.
-5. **T5 (Đồng bộ Realtime):** Dùng `DataService` và `coupleSync.js` để đồng bộ checklist, điểm, ngày bắt đầu và trạng thái ghép đôi theo mục 3.1.
-6. **T6 (Photobooth Story `9:16` & Web Share API):** Thêm chế độ xuất Canvas `1080x1920` Pastel + watermark NoVemore và tích hợp nút chia sẻ gốc qua `navigator.share` (fallback tải `.png`).
-7. **T7 (UI Lịch sử 20 lượt Tarot):** Xây dựng giao diện danh sách và xem chi tiết/xóa lịch sử từ bảng `tarot_sessions` ngay trong tab Tarot.
-8. **T8 (Kiểm định Tích hợp Phase 5 & Chốt Baseline):** Test đồng bộ 2 thiết bị thật không F5 (tick/xóa checklist, cộng điểm, hủy ghép đôi), test chia sẻ Story `9:16` trên iOS/Android, test lịch sử Tarot và xác nhận `npm run build` đạt exit code 0.
+### 2.2 Hai mục Phase 5 giữ nguyên nguyên trạng
+- Giữ nguyên kết luận Phase 5 `GO WITH CONDITIONS` (`8 PASS, 0 FAIL, 2 CHƯA TEST`):
+  1. Chưa có số đo độ trễ riêng khi thêm việc checklist theo hai chiều.
+  2. Chưa loại trừ polling 15 giây trên máy nhận khi xóa việc chưa tick.
+- **Quy tắc bất biến:** Không đổi thành `PASS`, không hạ tiêu chí SPEC Realtime `< 2 giây`, và **không kế thừa ngoại lệ miễn đo Phase 5 sang Phase 7**.
 
 ---
 
-### [HANDOFF_BLOCK]
+## 3. Môi trường vận hành 3 tầng & Ánh xạ lộ trình Phase 7
 
-* **Mục tiêu (Goal):** Đưa NoVemore (`D:/NoVemore`) lên môi trường Production HTTPS (Closed Beta) ổn định trên di động (Chặng 5A), sau đó bổ sung đồng bộ tức thì Supabase Realtime cho cặp đôi cùng 2 tính năng hoàn thiện UX là Photobooth Story `9:16` và UI Lịch sử 20 lượt Tarot (Chặng 5B).
-* **Tech Stack / Công cụ:** React (Vite), Tailwind CSS, `lucide-react`, `@supabase/supabase-js`, Supabase (PostgreSQL, Auth Email + Google OAuth, RLS, Realtime `postgres_changes`), HTML5 Canvas, Web Share API, Vercel (GitHub CI/CD). Thực thi tuần tự qua Cline (VS Code) làm chính, Codex Web dự phòng.
-* **Danh sách Task (T1 – T8) kèm đầu ra mong đợi:**
-* **T1 (SPA Config & WebView Guard):** Tạo `vercel.json`, gọn mục BYOK Tarot, thêm cảnh báo WebView → Đầu ra: `npm run build` 0 lỗi, sẵn sàng deploy SPA.
-* **T2 (Vercel & Auth Dashboard Setup):** Deploy repo lên Vercel, gắn env và cập nhật Redirect URLs trên Supabase → Đầu ra: Link HTTPS sống, Google Login & Email Auth hoạt động trên domain thật.
-* **T3 (Real-Device Mobile QA — Gate 5A):** Test iOS Safari & Android Chrome, vá lỗi giao diện/camera phát sinh → Đầu ra: Báo cáo PASS trên 2 thiết bị thật.
-* **T4 (SQL Realtime Migration):** Tạo `supabase/phase5_realtime.sql` (`supabase_realtime` + `REPLICA IDENTITY FULL`) → Đầu ra: Script SQL chạy sạch trên Supabase.
-* **T5 (Realtime Sync Core):** Kiểm tra tín hiệu từ `checklist_items`, `couples` và hồ sơ của chính người dùng. Nghiệm thu theo mục 3.1 và lưu bằng chứng riêng cho Preview và Production.
-* **T6 (Photobooth Story `9:16`):** Thêm layout Canvas `1080x1920` và Web Share API (fallback `.png`) → Đầu ra: Chia sẻ/lưu ảnh Story sắc nét trên điện thoại.
-* **T7 (Tarot History UI):** Hiển thị danh sách, chi tiết và xóa tối đa 20 lượt từ `tarot_sessions` → Đầu ra: Xem lại lịch sử Tarot ổn định trên Desktop & Mobile.
-* **T8 (Phase 5 E2E QA):** Kiểm thử toàn diện 2 máy thật + `npm run build` → Đầu ra: Build exit code 0, bản Production Phase 5 ổn định.
+| Tầng | Nguồn chạy / Hosting | Dự án Supabase | Quy tắc triển khai & Migration |
+| :--- | :--- | :--- | :--- |
+| **1. Local Build** | Máy cá nhân (`D:/NoVemore`, `npm test`, `npm run build`) | Local `.env` (không commit) | Kiểm tra biên dịch, test tự động & quét secret trước khi mở PR. |
+| **2. Vercel Preview** | Nhánh PR (URL Preview cố định theo nhánh/deployment) | **Supabase Staging (`aiovnjaitjtxnyumkohd`)** | Biến `VITE_SUPABASE_*` hiệu lực đúng nhánh Preview; `ALLOWED_ORIGINS` thêm exact URL Preview đang test (không dùng wildcard `*.vercel.app`). |
+| **3. Production Closed Beta** | Nhánh `main` — **`https://novemore-staging.vercel.app`** | **Supabase Production (`mnoaodcjlelzgjmvremz`)** | Lưu ý tên miền có chữ `staging` nhưng là **Production**. SQL, Secrets và Edge Function là bước chạy tay độc lập. |
 
+### Bảng ánh xạ lộ trình Phase 7
+*(Server-side AI Tarot chuyển từ lộ trình Phase 6 cũ sang **PR 7.1** trên nền `c57edbe2`.)*
+
+| Hạng mục | Trọng tâm | Thay đổi DB / Hạ tầng | Trạng thái |
+| :--- | :--- | :--- | :--- |
+| **PR 7.1 — Server-side AI Tarot** | Đưa AI Tarot về Supabase Edge Function (`tarot-reading`), bảo vệ API key, quota 3 lượt/ngày nguyên tử, hoàn lượt khi lỗi, gỡ BYOK client, fallback Offline Demo | Bảng `tarot_daily_usage` + 2 RPC + Edge Function `tarot-reading` + Secrets | **Ưu tiên số 1 — Mở ngay** |
+| **PR 7.2 — Backlog Tarot** | Ghi chú ngắn trong lịch sử Tarot *(nếu phản hồi Closed Beta xác nhận cần làm)* | Cột ghi chú nullable trên `tarot_sessions` | Sau PR 7.1 |
+| **PR 7.3+ — Mở rộng** | PWA (test riêng Google OAuth standalone iOS Safari) / Thông báo / Game 2 người Realtime / Watch Party YouTube (cuối cùng do rủi ro autoplay iOS Safari) | Tùy hạng mục | Chưa mở |
+
+---
+
+## 4. Đặc tả chi tiết PR 7.1 — Server-side AI Tarot
+
+### 4.1 Mục tiêu & Quyết định sản phẩm đã chốt
+1. **Bảo vệ API Key:** Chuyển toàn bộ lời gọi Gemini AI lên Supabase Edge Function `tarot-reading`; không lưu hay truyền `GEMINI_API_KEY` ở frontend.
+2. **Hạn mức miễn phí:** **3 lượt AI/ngày/user**, reset theo múi giờ **`Asia/Ho_Chi_Minh`** (`timezone('Asia/Ho_Chi_Minh', now())::date`).
+3. **Gỡ bỏ hoàn toàn BYOK (UI + Code + Dọn key cũ):**
+   - Ẩn/gỡ hoàn toàn ô nhập BYOK khỏi giao diện người dùng.
+   - **Gỡ hẳn nhánh gọi Gemini trực tiếp từ trình duyệt** trong `src/services/DataService.js` (chỉ giữ 2 đường: **Edge Function `tarot-reading`** và **Offline Demo**).
+   - Xóa an toàn key BYOK cũ trong `localStorage` khi khởi tạo (tuyệt đối không chạm hoặc làm mất lịch sử `tarot_sessions`).
+4. **Điểm thân thiết `+8` khi Fallback Offline:** Khi hết lượt (`429`) hoặc lỗi server/timeout rơi về Offline Demo, vẫn **cộng `+8` điểm như bình thường** — đảm bảo **chỉ cộng đúng 1 lần** cho mỗi lượt rút bài (không cộng đúp khi user retry).
+5. **Ngoài phạm vi tuyệt đối:** Không đụng Auth Hook (PR #11), Hội đồng tư vấn (PR #12), `checklist_items`, `couples`, `photobooth`, `/privacy`, `/terms`, hay cơ chế Realtime Phase 5.
+
+### 4.2 Kiến trúc Database & Quota nguyên tử (`UP` / `DOWN` idempotent)
+- **Bảng `public.tarot_daily_usage`:**
+  - Cột: `user_id uuid`, `usage_date date`, `count integer NOT NULL DEFAULT 0`, khóa chính `(user_id, usage_date)`, ràng buộc `CHECK (count >= 0)`.
+  - **Bảo mật RLS:** `ALTER TABLE public.tarot_daily_usage ENABLE ROW LEVEL SECURITY;`. `REVOKE ALL` từ `public`, `anon`, `authenticated` (không tạo policy `INSERT/UPDATE/DELETE` cho client).
+- **2 hàm RPC nguyên tử (chỉ `GRANT EXECUTE` cho `service_role`, `REVOKE` khỏi `public`, `anon`, `authenticated`; đặt `SET search_path = public, pg_temp`):**
+  1. `consume_tarot_quota(p_user_id uuid, p_limit integer DEFAULT 3)`: dùng `INSERT ... ON CONFLICT (user_id, usage_date) DO UPDATE SET count = count + 1 WHERE count < p_limit` theo ngày `timezone('Asia/Ho_Chi_Minh', now())::date`. Trả về trạng thái cho phép (`allowed`) và số lượt còn lại (`remaining_quota`).
+  2. `refund_tarot_quota(p_user_id uuid, p_usage_date date)`: giảm nguyên tử `count = GREATEST(count - 1, 0)` khi Gemini trả lỗi `5xx`, timeout, hoặc lỗi parse JSON sau khi đã giữ slot.
+- **SQL `DOWN` đối xứng:** Gỡ đúng hàm và bảng mới (`DROP FUNCTION IF EXISTS ...`, `DROP TABLE IF EXISTS public.tarot_daily_usage;`), không chạm `tarot_sessions` hay bất kỳ bảng Phase 1–6 nào.
+
+### 4.3 Hợp đồng Edge Function `tarot-reading` & Timeout 2 lớp
+1. **Xác thực JWT:** Bắt buộc kiểm tra `Authorization: Bearer <access_token>` qua `supabase.auth.getUser(jwt)`. Thiếu/sai JWT trả `401 Unauthorized`. Lấy `user.id` **tuyệt đối từ JWT đã verify**, không bao giờ đọc `user_id` từ request body.
+2. **CORS chặt theo Secrets:** Đọc biến `ALLOWED_ORIGINS` (Supabase Secrets, danh sách exact origins phân tách dấu phẩy, tách riêng Staging và Production). Không hardcode URL Preview trong code, không dùng wildcard `*.vercel.app`. Origin không hợp lệ trả `403` không kèm `Access-Control-Allow-Origin`.
+3. **Validate JSON schema chặt (chống Token Stuffing & Prompt Injection):**
+   - `question`: bắt buộc `typeof === 'string'`, trim chuẩn Unicode (`\u00A0`, `\t`, `\n`), chặn rỗng hoặc `> 300` ký tự. Tách biệt hoàn toàn câu hỏi user khỏi system instruction khi gửi Gemini (không nối chuỗi thô vào chỉ thị hệ thống).
+   - `cards`: mảng độ dài đúng `1` hoặc `3`, **không trùng `card_id`**, `card_id` thuộc tập 22 lá Ẩn Chính hợp lệ, `is_reversed` bắt buộc kiểu boolean.
+   - Sai schema → trả `400 Bad Request` **trước** khi trừ quota.
+4. **Cấu hình Gemini & Timeout 2 lớp:**
+   - **Timeout 2 lớp:** Timeout gọi Gemini ở Edge Function = **`15s`**; timeout request ở client (`DataService.js`) = **`20s`** (`15s < 20s` để client nhận phản hồi fallback sạch từ server trước khi tự ngắt kết nối).
+   - Đặt `maxOutputTokens` hợp lý để tránh response quá dài làm vỡ layout mobile `390px`.
+5. **Hoàn lượt an toàn & Xử lý lỗi nội bộ:**
+   - Giữ slot (`consume_tarot_quota`) → gọi Gemini → nếu Gemini lỗi/timeout/parse lỗi → **bắt buộc gọi `refund_tarot_quota` trong `catch`/`finally`**.
+   - Nếu chính lời gọi `refund_tarot_quota` thất bại (lỗi DB hiếm gặp): ghi log lỗi có cấu trúc (`user_id`, `usage_date`) để đối soát và trả response fallback sạch về client (không ném `500` không xử lý được).
+6. **Response contract:**
+   - Thành công: `{ source: 'ai', reading, remaining_quota }`.
+   - Hết lượt (`429`): `{ source: 'quota_exceeded', remaining_quota: 0, message }` → UI hiển thị rõ *"Còn 0/3 lượt AI hôm nay — đang hiển thị luận giải Offline"*.
+
+### 4.4 Tách Merge khỏi Rollout Production & Thứ tự Rollback
+- **Tránh lỗi `404` diện rộng khi Vercel tự deploy `main`:**
+  - **Phương án chuẩn:** Chủ dự án chạy tay SQL `UP` + đặt Secrets (`GEMINI_API_KEY`, `ALLOWED_ORIGINS`) + deploy Edge Function `tarot-reading` lên Production `mnoaodcjlelzgjmvremz` **trước hoặc ngay sát lúc merge** PR 7.1 (vì Edge Function độc lập, không ảnh hưởng UI cũ đang live).
+  - Nếu chưa kịp deploy Edge Function Production lúc merge, bắt buộc gắn trạng thái **`Merged (Chưa bật AI Server Production)`** và không ghi `PR 7.1 đã rollout` cho tới khi xác nhận live trên `https://novemore-staging.vercel.app`.
+- **Thứ tự Rollback bắt buộc:**
+  1. **App trước:** Revert / tắt gọi server ở frontend (rơi về Offline Demo) và xác nhận hết traffic tới Edge Function.
+  2. **Edge Function giữa:** Gỡ Edge Function `tarot-reading`.
+  3. **SQL sau:** Chạy script `DOWN` gỡ bảng/hàm mới.
+
+### 4.5 Merge Gate PR 7.1 (Cùng 1 Commit SHA, Đúng Staging `aiovnjaitjtxnyumkohd`)
+Chỉ đề nghị merge khi **100%** các ca sau đều `PASS` trên cùng một Commit SHA (không kế thừa ngoại lệ Phase 5; mọi ca chưa chạy thật bắt buộc ghi `CHƯA TEST`):
+1. **Build/Test & Quét secret:** `npm test` + `npm run build` exit 0; quét `0` secret (`GEMINI_API_KEY`, `VITE_GEMINI_API_KEY`, `service_role`, `sb_secret_`) trong `src/`; xác nhận đã gỡ nhánh gọi Gemini trực tiếp khỏi `DataService.js` và có dọn key BYOK cũ.
+2. **Kiểm thử bảo mật & logic Edge Function:**
+   - Thiếu/sai JWT → `401`; origin ngoài `ALLOWED_ORIGINS` → `403`.
+   - Payload sai schema (câu hỏi rỗng/`> 300` ký tự, trùng `card_id`, sai kiểu `is_reversed`) → `400` và không trừ quota.
+   - Gửi song song `> 3` request hợp lệ → chỉ đúng `3` lượt gọi Gemini, lượt dư trả `429` và không cộng vượt.
+   - Giả lập Gemini lỗi/timeout → `refund_tarot_quota` hoàn lượt, UI rơi về Offline Demo mượt mà.
+   - Kiểm tra `+8` điểm chỉ cộng 1 lần duy nhất cho mỗi lượt rút (kể cả khi fallback hoặc retry).
+   - Migration `UP/DOWN/UP` trên Staging PASS.
+3. **Đủ 6/6 ca hồi quy trên Vercel Preview:** Google Login, ghép/hủy ghép đôi, checklist & điểm, phục hồi kết nối, Story 9:16, lịch sử Tarot.
+
+---
 
 * **Rủi ro cần lưu ý:**
 * **Mất kết nối hoặc rò rỉ WebSocket Realtime:** Nếu thiếu `removeChannel` khi đổi `couple_id` hoặc đăng xuất, app sẽ mở nhiều kết nối trùng lặp gây nhảy điểm hoặc chạm hạn mức gói miễn phí.

@@ -14,13 +14,18 @@ import {
 import { STATUSES, isCouple, statusOf } from '../src/lib/constants.js';
 
 async function loadTarotService() {
-  // src/services/TarotService.js omits the .js extension on '../data/tarot',
-  // which Vite resolves but plain Node ESM does not. Rewrite only in memory.
+  // src/services/TarotService.js omits .js extensions on local imports, which Vite
+  // resolves but plain Node ESM does not. Rewrite only in memory and stub supabaseClient.
   const tarotDataUrl = new URL('../src/data/tarot.js', import.meta.url).href;
-  const source = readFileSync(new URL('../src/services/TarotService.js', import.meta.url), 'utf8').replace(
-    "from '../data/tarot'",
-    `from '${tarotDataUrl}'`,
-  );
+  const supabaseStub =
+    'data:text/javascript;base64,' +
+    Buffer.from(
+      'export const supabase = { auth: { getSession: async () => ({ data: { session: null } }) } };',
+      'utf8',
+    ).toString('base64');
+  const source = readFileSync(new URL('../src/services/TarotService.js', import.meta.url), 'utf8')
+    .replace("from '../data/tarot'", `from '${tarotDataUrl}'`)
+    .replace("from '../lib/supabaseClient'", `from '${supabaseStub}'`);
   const encoded = Buffer.from(source, 'utf8').toString('base64');
   return import(`data:text/javascript;base64,${encoded}`);
 }
@@ -188,7 +193,7 @@ test('TarotService: offline fallback works for 1-card and 3-card spreads without
     status: 'partner',
   });
   assert.equal(single.source, 'offline');
-  assert.equal(single.note, null);
+  assert.equal(single.note, 'Chưa đăng nhập — đang dùng bản luận giải Offline.');
   assert.match(single.text, /Hai đứa nên đi chơi đâu\?/);
   assert.match(single.text, /Linh/);
   assert.match(single.text, /Minh/);
@@ -209,7 +214,7 @@ test('TarotService: offline fallback works for 1-card and 3-card spreads without
     status: 'single',
   });
   assert.equal(triple.source, 'offline');
-  assert.equal(triple.note, null);
+  assert.equal(triple.note, 'Chưa đăng nhập — đang dùng bản luận giải Offline.');
   assert.match(triple.text, /Quá khứ/);
   assert.match(triple.text, /Hiện tại/);
   assert.match(triple.text, /Tương lai/);

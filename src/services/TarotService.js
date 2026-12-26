@@ -1,25 +1,8 @@
 import { POSITIONS, TAROT_BY_ID } from '../data/tarot';
+import { supabase } from '../lib/supabaseClient';
 
-const BASE = 'https://generativelanguage.googleapis.com/v1beta';
-const MODEL_CHAIN = ['gemini-flash-latest', 'gemini-2.5-flash', 'gemini-2.0-flash'];
-const MODEL_CACHE = new Map();
-
-const pick = (list, seed) => list[Math.abs(seed) % list.length];
-
-const hashOf = (cards) =>
-  cards.reduce((sum, item) => sum + item.cardId * (item.reversed ? 7 : 3) + item.position.length, 0);
-
-function orientation(card) {
-  return card.reversed ? 'ngược chiều' : 'xuôi chiều';
-}
-
-function cardKeywords(card) {
-  const keys = card.reversed ? card.reversed : card.upright;
-  return keys.join(', ');
-}
-
-function offlineReading({ question, cards, userName, partnerName }) {
-  const seed = hashOf(cards);
+const offlineReading = ({ question, cards, userName, partnerName }) => {
+  const seed = cards.reduce((sum, item) => sum + item.cardId * (item.reversed ? 7 : 3) + (item.position || '').length, 0);
   const names = partnerName ? `${userName} và ${partnerName}` : userName;
   const single = cards.length === 1;
 
@@ -32,8 +15,10 @@ function offlineReading({ question, cards, userName, partnerName }) {
   const blocks = cards.map((item) => {
     const card = TAROT_BY_ID[item.cardId];
     const meaning = item.reversed ? card.loveRev : card.loveUp;
-    const positionLabel = single ? '' : `${POSITIONS[3].find((position) => position.key === item.position).label} · `;
-    return `**${positionLabel}${card.name} (${card.roman}) — ${orientation(item)}**\n*Từ khoá: ${cardKeywords(card)}.*\n${meaning}`;
+    const positionLabel = single ? '' : `${POSITIONS[3].find((position) => position.key === item.position)?.label || ''} · `;
+    const orientationLabel = item.reversed ? 'ngược chiều' : 'xuôi chiều';
+    const keys = (item.reversed ? card.reversed : card.upright).join(', ');
+    return `**${positionLabel}${card.name} (${card.roman}) — ${orientationLabel}**\n*Từ khoá: ${keys}.*\n${meaning}`;
   });
 
   const reversedCount = cards.filter((item) => item.reversed).length;
@@ -63,8 +48,10 @@ function offlineReading({ question, cards, userName, partnerName }) {
   const closer =
     'Bộ bài chỉ nói về hiện tại, còn lựa chọn thì luôn thuộc về bạn. Nếu điều này đúng, hãy giữ lại một câu để nhắc mình trong tuần.';
 
+  const pick = (list, seedVal) => list[Math.abs(seedVal) % list.length];
   return [pick(openers, seed), ...blocks, toneLine, pick(bridges, seed + 3), pick(advices, seed + 5), closer].join('\n\n');
-}
+};
+
 
 function buildPrompt({ question, cards, userName, partnerName, status }) {
   const spread = cards
@@ -164,59 +151,64 @@ async function generate(apiKey, model, prompt, signal) {
   return text;
 }
 
-export async function requestReading({ question, cards, apiKey, model, userName, partnerName, status }) {
+export async function requestReading({ question, cards, userName, partnerName }) {
   const fallback = offlineReading({ question, cards, userName, partnerName });
-  const key = String(apiKey || '').trim();
-
-  if (!key) {
-    return { text: fallback, source: 'offline', note: null };
-  }
-
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 30000);
 
   try {
-    const resolved = await resolveModel(key, model);
-    const text = await generate(key, resolved, buildPrompt({ question, cards, userName, partnerName, status }), controller.signal);
-    return { text, source: 'ai', note: resolved };
+    const { data: sessionData } = await supabase.auth.getSession();
+    const token = sessionData?.session?.access_token;
+    if (!token) {
+      return { text: fallback, source: 'offline', note: 'Chưa đăng nhập — đang dùng bản luận giải Offline.' };
+    }
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 20000);
+
+    const response = await fetch('/functions/v1/tarot-reading', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`,
+      },
+      signal: controller.signal,
+      body: JSON.stringify({ question, cards }),
+    });
+
+    clearTimeout(timer);
+
+    if (response.status === 429) {
+      const errorJson = await response.json().catch(() => ({}));
+      return {
+        text: fallback,
+        source: 'offline',
+        note: errorJson.message || 'Đã hết 3 lượt AI hôm nay — đang hiển thị luận giải Offline.',
+      };
+    }
+
+    if (!response.ok) {
+      const errorJson = await response.json().catch(() => ({}));
+      return {
+        text: fallback,
+        source: 'offline',
+        note: errorJson.error || `Lỗi server (${response.status}) — đang hiển thị luận giải Offline.`,
+      };
+    }
+
+    const data = await response.json();
+    return {
+      text: data.reading || fallback,
+      source: data.source || 'ai',
+      note: data.remaining_quota !== undefined ? `Còn ${data.remaining_quota}/3 lượt AI hôm nay` : null,
+    };
   } catch (error) {
-    const message =
-      error.name === 'AbortError'
-        ? 'Gemini phản hồi quá lâu nên mình chuyển sang bản luận giải có sẵn.'
-        : `Không gọi được Gemini (${error.message}). Mình dùng bản luận giải có sẵn để bạn không bị gián đoạn.`;
-    return { text: fallback, source: 'offline', note: message };
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-export async function testConnection(apiKey, model) {
-  const key = String(apiKey || '').trim();
-  if (!key) throw new Error('Bạn chưa nhập API key.');
-
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 20000);
-
-  try {
-    const resolved = await resolveModel(key, model);
-    const response = await fetch(
-      `${BASE}/models/${encodeURIComponent(resolved)}:generateContent?key=${encodeURIComponent(key)}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        signal: controller.signal,
-        body: JSON.stringify({
-          contents: [{ role: 'user', parts: [{ text: 'Trả lời đúng một từ: OK' }] }],
-          generationConfig: { temperature: 0, maxOutputTokens: 8 },
-        }),
-      }
-    );
-    if (!response.ok) throw new Error(await readError(response));
-    MODEL_CACHE.set(key, resolved);
-    return { model: resolved };
-  } finally {
-    clearTimeout(timer);
+    console.error('Tarot requestReading error:', error);
+    return {
+      text: fallback,
+      source: 'offline',
+      note: error.name === 'AbortError' ? 'Phản hồi quá lâu — đang hiển thị luận giải Offline.' : 'Lỗi kết nối — đang hiển thị luận giải Offline.',
+    };
   }
 }
 
 export { offlineReading };
+

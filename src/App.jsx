@@ -216,11 +216,6 @@ function Workspace({ id, onNavigate }) {
     setSettings(DataService.saveSettings(patch));
   }, []);
 
-  const handleClearApiKey = () => {
-    setSettings(DataService.clearApiKey());
-    notify('Đã xoá API key, Tarot dùng chế độ có sẵn', 'info');
-  };
-
   const handleReset = () => {
     DataService.resetAll();
     setSettings(DataService.getSettings());
@@ -371,13 +366,10 @@ function Workspace({ id, onNavigate }) {
                     user={user}
                     intimacy={intimacy}
                     checklist={checklist}
-                    settings={settings}
                     tarotCount={tarotCount}
                     photoCount={photoStats.count}
                     onSaveProfile={handleSaveProfile}
                     onQuickStatus={handleQuickStatus}
-                    onSaveSettings={handleSaveSettings}
-                    onClearApiKey={handleClearApiKey}
                     onReset={handleReset}
                     onUnpaired={handleUnpaired}
                     onNavigate={onNavigate}
