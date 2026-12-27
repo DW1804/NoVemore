@@ -41,8 +41,10 @@ async function parseBody(req: Request) {
   return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(buffer.subarray(0, length)));
 }
 
+const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash';
+
 async function generate(deps: Dependencies, key: string, question: string, cards: Card[]) {
-  const model = deps.env('GEMINI_MODEL') || 'gemini-2.5-flash';
+  const model = deps.env('GEMINI_MODEL') || DEFAULT_GEMINI_MODEL;
   const spread = cards.map(({ card_id, is_reversed }, index) => {
     const card = TAROT_CARDS.find(item => item.id === card_id)!;
     const label = cards.length === 1 ? 'Một lá' : ['Quá khứ', 'Hiện tại', 'Tương lai'][index];

@@ -2,7 +2,7 @@
 
 - **Repo:** `DW1804/NoVemore` (`D:/NoVemore`)
 - **Mốc `main` hiện hành:** `c57edbe212e97a362804bd7cf5775a6c21de5774` (sau Phase 6: PR #9, #10, #11, #12 đã merge & rollout Production)
-- **Cập nhật lần cuối:** `2026-12-26`
+- **Cập nhật lần cuối:** `2026-12-27`
 - **Trạng thái Phase 5:** `GO WITH CONDITIONS` (`8 PASS`, `0 FAIL`, `2 CHƯA TEST` — giữ nguyên nguyên trạng, **không** kế thừa ngoại lệ sang Phase 7)
 - **Trạng thái Phase 6:** `GO` — hoàn tất merge và rollout Production
 - **Trạng thái Phase 7 / PR 7.1 (Server-side AI Tarot):** `Draft / HOLD` *(ưu tiên số 1 trước khi mở rộng tính năng mới)*
@@ -60,7 +60,7 @@
 
 | Hạng mục | Trọng tâm | Thay đổi DB / Hạ tầng | Trạng thái |
 | :--- | :--- | :--- | :--- |
-| **PR 7.1 — Server-side AI Tarot** | Đưa AI Tarot về Supabase Edge Function (`tarot-reading`), bảo vệ API key, quota 3 lượt/ngày nguyên tử, hoàn lượt khi lỗi, gỡ BYOK client, fallback Offline Demo | Bảng `tarot_daily_usage` + 2 RPC + Edge Function `tarot-reading` + Secrets | **Ưu tiên số 1 — Mở ngay** |
+| **PR 7.1 — Server-side AI Tarot** | Đưa AI Tarot về Supabase Edge Function (`tarot-reading`), bảo vệ API key, quota 3 lượt/ngày nguyên tử, hoàn lượt khi lỗi, gỡ BYOK client, fallback Offline Demo | Bảng `tarot_daily_usage` + 2 RPC + Edge Function `tarot-reading` + Secrets | **PR #13 — Draft / HOLD** |
 | **PR 7.2 — Backlog Tarot** | Ghi chú ngắn trong lịch sử Tarot *(nếu phản hồi Closed Beta xác nhận cần làm)* | Cột ghi chú nullable trên `tarot_sessions` | Sau PR 7.1 |
 | **PR 7.3+ — Mở rộng** | PWA (test riêng Google OAuth standalone iOS Safari) / Thông báo / Game 2 người Realtime / Watch Party YouTube (cuối cùng do rủi ro autoplay iOS Safari) | Tùy hạng mục | Chưa mở |
 
@@ -96,12 +96,13 @@
    - Sai schema → trả `400 Bad Request` **trước** khi trừ quota.
 4. **Cấu hình Gemini & Timeout 2 lớp:**
    - **Timeout 2 lớp:** Timeout gọi Gemini ở Edge Function = **`15s`**; timeout request ở client (`DataService.js`) = **`20s`** (`15s < 20s` để client nhận phản hồi fallback sạch từ server trước khi tự ngắt kết nối).
-   - Đặt `maxOutputTokens` hợp lý để tránh response quá dài làm vỡ layout mobile `390px`.
+   - Edge Function đọc `GEMINI_MODEL` từ môi trường server. Nếu thiếu hoặc rỗng, dùng `DEFAULT_GEMINI_MODEL` (`gemini-2.5-flash`). Giới hạn `maxOutputTokens` là 1024.
 5. **Hoàn lượt an toàn & Xử lý lỗi nội bộ:**
    - Giữ slot (`consume_tarot_quota`) → gọi Gemini → nếu Gemini lỗi/timeout/parse lỗi → **bắt buộc gọi `refund_tarot_quota` trong `catch`/`finally`**.
    - Nếu chính lời gọi `refund_tarot_quota` thất bại (lỗi DB hiếm gặp): ghi log lỗi có cấu trúc (`user_id`, `usage_date`) để đối soát và trả response fallback sạch về client (không ném `500` không xử lý được).
 6. **Response contract:**
    - Thành công: `{ source: 'ai', reading, remaining_quota }`.
+   - Thiếu khóa hoặc lỗi giữ lượt trả `503` với `source: offline`. Nếu Gemini lỗi sau khi giữ lượt, server thử hoàn lượt rồi trả `200` với `{ source: 'offline', remaining_quota: null }` vì số dư có thể thay đổi khi rút đồng thời.
    - Hết lượt (`429`): `{ source: 'quota_exceeded', remaining_quota: 0, message }` → UI hiển thị rõ *"Còn 0/3 lượt AI hôm nay — đang hiển thị luận giải Offline"*.
 
 ### 4.4 Tách Merge khỏi Rollout Production & Thứ tự Rollback
@@ -114,8 +115,8 @@
   2. **Edge Function giữa:** Gỡ Edge Function `tarot-reading`.
   3. **SQL sau:** Chạy script `DOWN` gỡ bảng/hàm mới.
 
-### 4.5 Merge Gate PR 7.1 (Cùng 1 Commit SHA, Đúng Staging `aiovnjaitjtxnyumkohd`)
-Chỉ đề nghị merge khi **100%** các ca sau đều `PASS` trên cùng một Commit SHA (không kế thừa ngoại lệ Phase 5; mọi ca chưa chạy thật bắt buộc ghi `CHƯA TEST`):
+### 4.5 Merge Gate PR #13 / PR 7.1 (Cùng 1 Commit SHA, Đúng Staging `aiovnjaitjtxnyumkohd`)
+Theo dõi bảy nhóm kiểm thử tại [CHECKLIST](CHECKLIST.md) và sáu ca hồi quy tại [RELEASE_CHECKLIST](RELEASE_CHECKLIST.md), mục 6. Cần review độc lập của Dot. Chỉ đề nghị merge khi **100%** các ca sau đều `PASS` trên cùng một Commit SHA (không kế thừa ngoại lệ Phase 5; mọi ca chưa chạy thật bắt buộc ghi `CHƯA TEST`):
 1. **Build/Test & Quét secret:** `npm test` + `npm run build` exit 0; quét `0` secret (`GEMINI_API_KEY`, `VITE_GEMINI_API_KEY`, `service_role`, `sb_secret_`) trong `src/`; xác nhận đã gỡ nhánh gọi Gemini trực tiếp khỏi `DataService.js` và có dọn key BYOK cũ.
 2. **Kiểm thử bảo mật & logic Edge Function:**
    - Thiếu/sai JWT → `401`; origin ngoài `ALLOWED_ORIGINS` → `403`.
