@@ -1,3 +1,4 @@
+import { tarotNotice } from './tarotNotice';
 import { ArrowLeft, FileText, Mail, ShieldCheck } from 'lucide-react';
 import BackgroundDecor from './BackgroundDecor';
 import Brand from './Brand';
@@ -49,18 +50,14 @@ const PRIVACY_SECTIONS = [
     ],
   },
   {
-    title: '6. Khóa Gemini API (BYOK) và dữ liệu gửi tới Google Gemini',
-    items: [
-      'Lưu trữ khóa: Nếu bạn tự nhập khóa Gemini API cho tính năng Bói Tarot, khóa chỉ được lưu cục bộ trong localStorage (novemore.v2.settings) trên chính trình duyệt đó và không được lưu trên máy chủ NoVemore.',
-      'Truyền khóa xác thực: Khi bạn dùng tính năng luận giải AI hoặc kiểm tra kết nối Gemini, trình duyệt sẽ gửi trực tiếp khóa API này tới dịch vụ Google Gemini để xác thực yêu cầu.',
-      'Dữ liệu gửi tới Google Gemini khi luận giải AI: tên hiển thị của bạn (nếu có), tên đối phương (nếu có), trạng thái mối quan hệ, câu hỏi bạn nhập và thông tin các lá bài đã rút (tên lá bài, vị trí, chiều xuôi/ngược, từ khoá và ý nghĩa gốc). Việc xử lý các dữ liệu này ở phía Google chịu sự điều chỉnh theo chính sách của Google.',
-      'Phạm vi chế độ demo offline của Tarot: mặc định ứng dụng không yêu cầu khóa API và tạo nội dung luận giải Tarot bằng bộ mẫu offline có sẵn trên thiết bị (hoặc tự chuyển về mẫu offline nếu gọi Gemini lỗi/quá hạn). Lưu ý: chế độ offline này chỉ áp dụng cho bước tạo lời giải Tarot; khi đang đăng nhập, kết quả phiên Tarot vẫn được lưu vào bảng tarot_sessions trên Supabase (xem mục 3).',
-    ],
+    title: '6. Luận giải Tarot và dữ liệu gửi tới Google Gemini',
+    items: tarotNotice.privacy,
   },
   {
     title: '7. Quyền kiểm soát và liên hệ',
     items: [
-      'Bạn có thể chỉnh sửa hồ sơ, hủy ghép đôi trong mục Cài đặt, xóa từng lượt Tarot của mình còn trong phạm vi truy cập hoặc xóa khóa Gemini cục bộ ngay trên thiết bị.',
+      'Bạn có thể chỉnh sửa hồ sơ, hủy ghép đôi trong mục Cài đặt hoặc xóa từng lượt Tarot của mình còn trong phạm vi truy cập.',
+      ...(!tarotNotice.server ? ['Bạn có thể xóa khóa Gemini cục bộ trong Cài đặt.'] : []),
       `Mọi thắc mắc hoặc yêu cầu xóa dữ liệu tài khoản, vui lòng liên hệ quản trị viên qua email: ${CONTACT_EMAIL}.`,
     ],
   },
@@ -89,10 +86,10 @@ const TERMS_SECTIONS = [
     ],
   },
   {
-    title: '4. Photobooth và khóa API cá nhân (BYOK)',
+    title: '4. Photobooth và luận giải Tarot',
     items: [
       'Bạn tự chịu trách nhiệm đối với hình ảnh chụp và chia sẻ từ tính năng Photobooth.',
-      'Nếu bạn chủ động nhập khóa Gemini API cá nhân, mọi hạn mức và chi phí phát sinh với nhà cung cấp API thuộc trách nhiệm của bạn.',
+      ...tarotNotice.terms,
     ],
   },
   {

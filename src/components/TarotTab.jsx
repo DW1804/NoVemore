@@ -4,6 +4,7 @@ import { Bot, Sparkles, KeyRound, Loader2, RefreshCw, Shuffle, Wand2, ChevronRig
 import PageHeader from './PageHeader';
 import { POSITIONS, SUGGESTED_QUESTIONS, TAROT_CARDS, TAROT_BY_ID } from '../data/tarot';
 import { requestReading } from '../services/TarotService';
+import { tarotNotice } from './tarotNotice';
 
 const pickRandom = (count) => {
   const pool = [...TAROT_CARDS];
@@ -293,15 +294,13 @@ export default function TarotTab({ user, apiKey, model, onDelete, onSession, onO
 
             <div className="mt-4 flex items-start gap-2.5 rounded-2xl border border-lilac-100 bg-lilac-50/70 px-3.5 py-3">
               <Info className="mt-0.5 h-4 w-4 shrink-0 text-lilac-400" />
-              <p className="text-[13px] leading-relaxed text-cocoa-700">
-                Nếu bạn đã thêm Gemini API key: khi rút bài, trình duyệt gửi trực tiếp tới Google Gemini — tên hiển thị,
-                tên đối phương (nếu có), trạng thái mối quan hệ, câu hỏi và thông tin lá bài. Khóa API chỉ lưu cục bộ
-                trong trình duyệt (không lên máy chủ NoVemore), nhưng vẫn được gửi kèm tới Google để xác thực khi gọi
-                Gemini. Luận giải chỉ mang tính tham khảo và giải trí, không phải tư vấn chuyên môn.{' '}
+              <div className="min-w-0 space-y-2 text-[13px] leading-relaxed text-cocoa-700">
+                {tarotNotice.banner.map(text => <p key={text}>{text}</p>)}
+                <p>Luận giải chỉ để tham khảo và giải trí, không thay thế tư vấn chuyên môn.</p>
                 <a href="/privacy" className="font-semibold text-cocoa-700 underline underline-offset-2">
                   Chính sách bảo mật
                 </a>
-              </p>
+              </div>
             </div>
 
             <button
