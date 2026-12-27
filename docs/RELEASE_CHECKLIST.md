@@ -31,6 +31,7 @@ Lặp lại hai chiều với từng loại việc. Ghi độ trễ từng lần
 
 | Ca kiểm thử | Kết quả | Bằng chứng / số đo |
 | --- | --- | --- |
+| Banner, /privacy, /terms dùng AI máy chủ, không hướng dẫn BYOK | CHƯA TEST | |
 | Google Login quay về đúng URL và có phiên hợp lệ | CHƯA TEST | |
 | Ghép đôi, chuyển pending → active và đổi ngày bắt đầu | CHƯA TEST | |
 | Thêm, tick, bỏ tick trong < 2 giây, điểm thay đổi đúng một lần | CHƯA TEST | |
@@ -53,6 +54,7 @@ Lặp lại hai chiều với từng loại việc. Ghi độ trễ từng lần
 
 | Ca kiểm thử | Kết quả | Bằng chứng / số đo |
 | --- | --- | --- |
+| Banner, /privacy, /terms dùng AI máy chủ, không hướng dẫn BYOK | CHƯA TEST | |
 | Google Login quay về đúng URL và có phiên hợp lệ | CHƯA TEST | |
 | Ghép đôi, chuyển pending → active và đổi ngày bắt đầu | CHƯA TEST | |
 | Thêm, tick, bỏ tick trong < 2 giây, điểm thay đổi đúng một lần | CHƯA TEST | |
@@ -124,6 +126,8 @@ Không merge khi còn ca bắt buộc FAIL/CHƯA TEST. Rollout Production chỉ 
 
 Dot review độc lập và tất cả ca trên cùng SHA Preview / Staging `aiovnjaitjtxnyumkohd` phải PASS trước merge. Hai ca Phase 5 vẫn CHƯA TEST, không miễn kiểm tra Phase 7.
 
+Base sau #14 là `35f4d3229b97ab1d1034932da2fdf43236c90988`. Kết quả d726c50 chỉ là lịch sử. Ghi kết quả từng ca ở [PR #13](https://github.com/DW1804/NoVemore/pull/13) kèm SHA, URL chính xác, giờ ICT và bằng chứng đã ẩn bí mật. Bảng này là trạng thái trước nghiệm thu.
+
 | Ca nghiệm thu | Kết quả | SHA và bằng chứng |
 | --- | --- | --- |
 | CI, test, build, Deno check, quét secret và dọn BYOK giữ settings/lịch sử | CHƯA TEST | |
@@ -133,6 +137,7 @@ Dot review độc lập và tất cả ca trên cùng SHA Preview / Staging `aio
 | Lỗi Gemini, body chậm, hoàn lượt, đối soát refund lỗi, timeout 15s/20s | CHƯA TEST | |
 | AI và Offline +8 đúng một lần mỗi lượt, retry, đổi tab, rút mới | CHƯA TEST | |
 | UP/DOWN/UP, ACL/RLS và bảo toàn tarot_sessions | CHƯA TEST | |
+| Banner, /privacy, /terms dùng AI máy chủ, không hướng dẫn BYOK | CHƯA TEST | |
 | Google Login | CHƯA TEST | |
 | Ghép và hủy ghép đôi | CHƯA TEST | |
 | Checklist và điểm | CHƯA TEST | |
@@ -140,6 +145,6 @@ Dot review độc lập và tất cả ca trên cùng SHA Preview / Staging `aio
 | Story 9:16 | CHƯA TEST | |
 | Lịch sử Tarot, xem và xóa | CHƯA TEST | |
 
-**Chặn rollout Production** vì Privacy còn mô tả BYOK. Cần PR pháp lý riêng và phê duyệt disclosure cho luồng gửi dữ liệu tới Gemini trước khi bật AI.
+**Trước rollout Production**, xác nhận disclosure #14 được duyệt và model hoạt động. Staging d726c50 trả 404 với mặc định và thành công với `GEMINI_MODEL=gemini-flash-lite-latest`.
 
-Rollback App về Offline và xác nhận hết traffic → gỡ Edge → SQL DOWN, giữ nguyên tarot_sessions.
+Đo baseline trước khi thử. Dừng nếu quota chứa dữ liệu ngoài fixture. Rollback App về Offline và xác nhận hết traffic → gỡ Edge → SQL DOWN → UP → Edge đúng SHA → Preview. Đối chiếu tarot_sessions sau từng bước và dọn riêng fixture.

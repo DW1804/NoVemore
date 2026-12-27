@@ -1,7 +1,7 @@
 # SPEC — NoVemore
 
 - **Repo:** `DW1804/NoVemore` (`D:/NoVemore`)
-- **Mốc `main` hiện hành:** `c57edbe212e97a362804bd7cf5775a6c21de5774` (sau Phase 6: PR #9, #10, #11, #12 đã merge & rollout Production)
+- **Mốc `main` hiện hành:** `35f4d3229b97ab1d1034932da2fdf43236c90988` (đã merge disclosure #14, Phase 6: PR #9, #10, #11, #12 đã merge & rollout Production)
 - **Cập nhật lần cuối:** `2026-12-27`
 - **Trạng thái Phase 5:** `GO WITH CONDITIONS` (`8 PASS`, `0 FAIL`, `2 CHƯA TEST` — giữ nguyên nguyên trạng, **không** kế thừa ngoại lệ sang Phase 7)
 - **Trạng thái Phase 6:** `GO` — hoàn tất merge và rollout Production
@@ -56,7 +56,7 @@
 | **3. Production Closed Beta** | Nhánh `main` — **`https://novemore-staging.vercel.app`** | **Supabase Production (`mnoaodcjlelzgjmvremz`)** | Lưu ý tên miền có chữ `staging` nhưng là **Production**. SQL, Secrets và Edge Function là bước chạy tay độc lập. |
 
 ### Bảng ánh xạ lộ trình Phase 7
-*(Server-side AI Tarot chuyển từ lộ trình Phase 6 cũ sang **PR 7.1** trên nền `c57edbe2`.)*
+*(Server-side AI Tarot chuyển từ lộ trình Phase 6 cũ sang **PR 7.1** trên nền `35f4d322`.)*
 
 | Hạng mục | Trọng tâm | Thay đổi DB / Hạ tầng | Trạng thái |
 | :--- | :--- | :--- | :--- |
@@ -96,7 +96,7 @@
    - Sai schema → trả `400 Bad Request` **trước** khi trừ quota.
 4. **Cấu hình Gemini & Timeout 2 lớp:**
    - **Timeout 2 lớp:** Timeout gọi Gemini ở Edge Function = **`15s`**; timeout request ở client (`DataService.js`) = **`20s`** (`15s < 20s` để client nhận phản hồi fallback sạch từ server trước khi tự ngắt kết nối).
-   - Edge Function đọc `GEMINI_MODEL` từ môi trường server. Nếu thiếu hoặc rỗng, dùng `DEFAULT_GEMINI_MODEL` (`gemini-2.5-flash`). Giới hạn `maxOutputTokens` là 1024.
+   - Edge Function đọc `GEMINI_MODEL` từ môi trường server. Nếu thiếu hoặc rỗng, dùng `DEFAULT_GEMINI_MODEL` (`gemini-2.5-flash`). Giới hạn `maxOutputTokens` là 1024. Ở d726c50, mặc định trả 404 trên Staging, override `GEMINI_MODEL=gemini-flash-lite-latest` đã hoạt động. Xác minh lại model theo từng môi trường trước rollout.
 5. **Hoàn lượt an toàn & Xử lý lỗi nội bộ:**
    - Giữ slot (`consume_tarot_quota`) → gọi Gemini → nếu Gemini lỗi/timeout/parse lỗi → **bắt buộc gọi `refund_tarot_quota` trong `catch`/`finally`**.
    - Nếu chính lời gọi `refund_tarot_quota` thất bại (lỗi DB hiếm gặp): ghi log lỗi có cấu trúc (`user_id`, `usage_date`) để đối soát và trả response fallback sạch về client (không ném `500` không xử lý được).
@@ -106,7 +106,7 @@
    - Hết lượt (`429`): `{ source: 'quota_exceeded', remaining_quota: 0, message }` → UI hiển thị rõ *"Còn 0/3 lượt AI hôm nay — đang hiển thị luận giải Offline"*.
 
 ### 4.4 Tách Merge khỏi Rollout Production & Thứ tự Rollback
-- **Blocker Production:** Privacy còn mô tả BYOK. Phải có PR pháp lý riêng và disclosure được duyệt trước khi bật AI.
+- **Blocker Production:** #14 đã merge. Kiểm tra banner, /privacy và /terms tự chọn luồng máy chủ qua DataService.requestTarot và xác nhận phê duyệt disclosure trước khi bật AI.
 - **Tránh lỗi `404` diện rộng khi Vercel tự deploy `main`:**
   - **Phương án chuẩn:** Chủ dự án chạy tay SQL `UP` + đặt Secrets (`GEMINI_API_KEY`, `ALLOWED_ORIGINS`) + deploy Edge Function `tarot-reading` lên Production `mnoaodcjlelzgjmvremz` **trước hoặc ngay sát lúc merge** PR 7.1 (vì Edge Function độc lập, không ảnh hưởng UI cũ đang live).
   - Nếu chưa kịp deploy Edge Function Production lúc merge, bắt buộc gắn trạng thái **`Merged (Chưa bật AI Server Production)`** và không ghi `PR 7.1 đã rollout` cho tới khi xác nhận live trên `https://novemore-staging.vercel.app`.

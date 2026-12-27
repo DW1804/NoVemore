@@ -4,6 +4,8 @@ Cần review độc lập của Dot và bằng chứng trên cùng SHA của Pre
 
 ## Bảy nhóm kiểm thử AI Tarot
 
+Base sau #14 là `35f4d3229b97ab1d1034932da2fdf43236c90988`. Kết quả d726c50 chỉ là lịch sử. Ghi kết quả từng ca ở [PR #13](https://github.com/DW1804/NoVemore/pull/13) kèm SHA, URL chính xác, giờ ICT và bằng chứng đã ẩn bí mật. Bảng này là trạng thái trước nghiệm thu.
+
 | Nội dung | Trạng thái | Bằng chứng |
 | --- | --- | --- |
 | CI, test, build, Deno check, quét secret và dọn BYOK giữ settings/lịch sử | CHƯA TEST | |

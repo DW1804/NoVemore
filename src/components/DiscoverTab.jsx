@@ -70,8 +70,7 @@ export default function DiscoverTab({ onOpen }) {
             Ba cách mới để ở cạnh nhau
           </h2>
           <p className="mt-1.5 text-[12.5px] leading-relaxed text-cocoa-500">
-            Trải một lượt Tarot, in một dải ảnh, hoặc xem hai đứa đang ở đâu trên bảng xếp hạng. Tất cả chạy trên thiết
-            bị của bạn và không cần tài khoản.
+            Trải một lượt Tarot, in một dải ảnh, hoặc xem hai đứa đang ở đâu trên bảng xếp hạng.
           </p>
         </div>
       </section>
