@@ -31,7 +31,6 @@ Lặp lại hai chiều với từng loại việc. Ghi độ trễ từng lần
 
 | Ca kiểm thử | Kết quả | Bằng chứng / số đo |
 | --- | --- | --- |
-| Banner, /privacy, /terms dùng AI máy chủ, không hướng dẫn BYOK | CHƯA TEST | |
 | Google Login quay về đúng URL và có phiên hợp lệ | CHƯA TEST | |
 | Ghép đôi, chuyển pending → active và đổi ngày bắt đầu | CHƯA TEST | |
 | Thêm, tick, bỏ tick trong < 2 giây, điểm thay đổi đúng một lần | CHƯA TEST | |
@@ -54,7 +53,6 @@ Lặp lại hai chiều với từng loại việc. Ghi độ trễ từng lần
 
 | Ca kiểm thử | Kết quả | Bằng chứng / số đo |
 | --- | --- | --- |
-| Banner, /privacy, /terms dùng AI máy chủ, không hướng dẫn BYOK | CHƯA TEST | |
 | Google Login quay về đúng URL và có phiên hợp lệ | CHƯA TEST | |
 | Ghép đôi, chuyển pending → active và đổi ngày bắt đầu | CHƯA TEST | |
 | Thêm, tick, bỏ tick trong < 2 giây, điểm thay đổi đúng một lần | CHƯA TEST | |
