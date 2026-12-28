@@ -144,7 +144,7 @@ export default function TarotTab({ user, onDelete, onSession, onBack }) {
 
   const positions = useMemo(() => (spread === 1 ? ['single'] : ['past', 'present', 'future']), [spread]);
 
-  const runReading = async (payload, activeSpread) => {
+  const runReading = async (payload, activeSpread, formEl) => {
     const id = requestId.current + 1;
     requestId.current = id;
     setReading({ loading: true, text: '', source: null, note: null });
@@ -159,17 +159,20 @@ export default function TarotTab({ user, onDelete, onSession, onBack }) {
     if (requestId.current !== id) return;
     setReading({ loading: false, ...result });
     setStep('result');
-    const saved = await onSession({
-      text: result.text,
-      question: payload.question,
-      spread: activeSpread,
-      source: result.source,
-      cards: payload.cards.map((card, index) => ({
-        ...card,
-        position: positions[index],
-        name: TAROT_BY_ID[card.cardId].name,
-      })),
-    });
+    const saved = await onSession(
+      {
+        text: result.text,
+        question: payload.question,
+        spread: activeSpread,
+        source: result.source,
+        cards: payload.cards.map((card, index) => ({
+          ...card,
+          position: positions[index],
+          name: TAROT_BY_ID[card.cardId].name,
+        })),
+      },
+      formEl,
+    );
     if (requestId.current !== id) return;
     busy.current = false;
     setSaving(false);
@@ -178,6 +181,9 @@ export default function TarotTab({ user, onDelete, onSession, onBack }) {
 
   const draw = (event) => {
     event?.preventDefault();
+    // The submitting <form> element scopes the draft-guard ACK to this
+    // form's key; button-triggered redraws pass no form -> clears nothing.
+    const formEl = event?.currentTarget?.closest?.('form') || null;
     if (busy.current) return;
 
     clearTimers();
@@ -201,7 +207,7 @@ export default function TarotTab({ user, onDelete, onSession, onBack }) {
     timers.current.push(
       setTimeout(() => {
         setStep('result');
-        runReading({ question: trimmed, cards }, spread);
+        runReading({ question: trimmed, cards }, spread, formEl);
       }, revealTime),
     );
   };

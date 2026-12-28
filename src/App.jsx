@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 
 import DataService from './services/DataService';
+import { formKeyFor, noteSaveEnd, noteSaveStart } from './lib/draftGuard';
 import { isCouple, statusOf } from './lib/constants';
 import { daysTogether } from './lib/milestones';
 import BackgroundDecor from './components/BackgroundDecor';
@@ -28,6 +29,7 @@ import SettingsTab from './components/SettingsTab';
 import CouncilTab from './components/CouncilTab';
 
 import Toast from './components/Toast';
+import OfflineBanner from './components/OfflineBanner';
 import AnniversaryModal from './components/AnniversaryModal';
 
 const TAB_META = {
@@ -66,6 +68,7 @@ export default function App() {
   if (legalType) return <LegalPage type={legalType} onNavigate={navigate} />;
   return (
     <AuthProvider>
+      <OfflineBanner />
       <Gate onNavigate={navigate} />
     </AuthProvider>
   );
@@ -171,19 +174,25 @@ function Workspace({ id, onNavigate }) {
     };
   }, [reload, sync]);
   const run = useCallback(
-    async (action, message) => {
+    async (action, message, opts) => {
       if (lock.current) return false;
       lock.current = true;
       setBusy(true);
+      const save = noteSaveStart();
       version.current++;
       try {
         await action();
         notify(message);
         await reload();
+        // opts.saveKeys scopes the ACK: only a save bound to a submitted
+        // form (opts.formEl) may clear that form's draft flag; every other
+        // action passes [] and clears nothing.
+        noteSaveEnd(save.token, true, opts?.saveKeys ?? []);
         return true;
       } catch {
         notify('Không thể lưu. Kiểm tra kết nối và thử lại.', 'error');
         await reload();
+        noteSaveEnd(save.token, false, opts?.saveKeys ?? []);
         return false;
       } finally {
         lock.current = false;
@@ -194,23 +203,31 @@ function Workspace({ id, onNavigate }) {
   );
   const handleUnpaired = () => leave(cid);
 
-  const handleOnboard = async (patch) => {
-    if (await run(() => DataService.saveUser(patch), 'Đã lưu hồ sơ')) {
+  // Form-bound saves pass the submitted <form> element so the draft-guard
+  // ACK clears exactly that form's flag — never another form's.
+  const saveKeysFor = (form) => (form ? [formKeyFor(form)] : []);
+  const handleOnboard = async (patch, form) => {
+    if (await run(() => DataService.saveUser(patch), 'Đã lưu hồ sơ', { saveKeys: saveKeysFor(form) })) {
       setPair(false);
       setTab(patch.status === 'partner' ? 'couple' : 'play');
     } else setPair(false);
   };
   const handleToggleTask = (id) =>
     run(() => DataService.toggleChecklistItem(checklist.find((i) => i.id === id)), 'Đã cập nhật hoạt động');
-  const handleAddTask = (text) => run(() => DataService.addChecklistItem(user.couple.id, text), 'Đã thêm hoạt động');
+  const handleAddTask = (text, form) =>
+    run(() => DataService.addChecklistItem(user.couple.id, text), 'Đã thêm hoạt động', { saveKeys: saveKeysFor(form) });
   const handleRemoveTask = (id) => run(() => DataService.removeChecklistItem(id), 'Đã xoá hoạt động');
   const handleCardDone = useCallback(() => run(() => DataService.activity('card'), 'Đã ghi nhận thẻ bài'), [run]);
   const handleStripDone = useCallback(() => run(() => DataService.activity('photo'), 'Đã ghi nhận dải ảnh'), [run]);
   const handleTarotSession = useCallback(
-    (session) => run(() => DataService.addTarotSession(session, user.couple?.id), 'Đã lưu phiên Tarot'),
+    (session, form) =>
+      run(() => DataService.addTarotSession(session, user.couple?.id), 'Đã lưu phiên Tarot', {
+        saveKeys: saveKeysFor(form),
+      }),
     [run, user.couple?.id],
   );
-  const handleSaveProfile = (patch) => run(() => DataService.saveUser(patch), 'Đã lưu thay đổi');
+  const handleSaveProfile = (patch, form) =>
+    run(() => DataService.saveUser(patch), 'Đã lưu thay đổi', { saveKeys: saveKeysFor(form) });
   const handleQuickStatus = (status) => (status === 'partner' ? setPair(true) : handleSaveProfile({ status }));
   const handleSaveSettings = useCallback((patch) => {
     setSettings(DataService.saveSettings(patch));

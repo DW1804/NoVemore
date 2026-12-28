@@ -26,6 +26,9 @@ export default function Onboarding({ onDone, pairing, initialName = '' }) {
 
   const submit = async (event) => {
     event.preventDefault();
+    // Capture the form element synchronously — currentTarget is null by
+    // the time the awaited onDone call runs.
+    const formEl = event.currentTarget;
     setTouched(true);
     setErrorMsg('');
     if (loading || !valid) return;
@@ -48,12 +51,15 @@ export default function Onboarding({ onDone, pairing, initialName = '' }) {
         }
       }
 
-      await onDone({
-        name: name.trim(),
-        status,
-        startDate: needsPartner && partnerMode === 'create' ? startDate : '',
-        onboarded: true,
-      });
+      await onDone(
+        {
+          name: name.trim(),
+          status,
+          startDate: needsPartner && partnerMode === 'create' ? startDate : '',
+          onboarded: true,
+        },
+        formEl,
+      );
     } catch (err) {
       setErrorMsg(err.message || 'Có lỗi xảy ra.');
     } finally {

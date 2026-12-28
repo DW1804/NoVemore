@@ -90,7 +90,7 @@ export default function SettingsTab({
   const submitProfile = (event) => {
     event.preventDefault();
     if (!form.name.trim()) return;
-    onSaveProfile({ avatarUrl: form.avatarUrl, name: form.name.trim(), startDate: form.startDate });
+    onSaveProfile({ avatarUrl: form.avatarUrl, name: form.name.trim(), startDate: form.startDate }, event.currentTarget);
   };
 
   return (
