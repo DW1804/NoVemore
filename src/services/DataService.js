@@ -1,6 +1,7 @@
 import { watchCouple } from './coupleSync';
-import { supabase } from '../lib/supabaseClient';
+import { supabase, supabaseUrl, supabaseAnonKey } from '../lib/supabaseClient';
 import { validateCouncilComment, validateCouncilPost, parseCouncilError } from '../lib/councilValidation';
+import { stripLegacyByokFields } from '../lib/tarotValidation';
 
 const KEYS = { settings: 'novemore.v2.settings' };
 const CHECK_POINTS = 5;
@@ -10,8 +11,6 @@ const PHOTO_POINTS = 10;
 const TAROT_HISTORY_LIMIT = 20;
 
 const DEFAULT_SETTINGS = {
-  geminiApiKey: '',
-  geminiModel: 'auto',
   poseGuide: true,
   frameId: 'pastel',
 };
@@ -156,6 +155,42 @@ const DataService = {
   activity(kind) {
     return query(supabase.rpc('record_activity', { kind }));
   },
+  async requestTarot(payload) {
+    const controller = new AbortController();
+    const deadline = Date.now() + 20_000;
+    const timer = setTimeout(() => controller.abort(), 20_000);
+    const { signal } = controller;
+    async function send() {
+      const { data, error } = await supabase.auth.getSession();
+      const token = data?.session?.access_token;
+      if (error || !token) return null;
+      signal.throwIfAborted();
+      const response = await fetch(new URL('/functions/v1/tarot-reading', supabaseUrl), {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          apikey: supabaseAnonKey,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(payload),
+        signal,
+      });
+      if (response.status === 429) return { source: 'quota_exceeded', remaining_quota: 0 };
+      if (!response.ok) return null;
+      const result = await response.json();
+      return Date.now() < deadline ? result : null;
+    }
+    try {
+      return await Promise.race([
+        send(),
+        new Promise(resolve => signal.addEventListener('abort', () => resolve(null), { once: true })),
+      ]);
+    } catch {
+      return null;
+    } finally {
+      clearTimeout(timer);
+    }
+  },
   async getTarotHistory(id) {
     id ??= await me();
     return query(
@@ -187,25 +222,15 @@ const DataService = {
   },
   getSettings() {
     const stored = read(KEYS.settings, {});
-    return { ...DEFAULT_SETTINGS, ...stored };
+    const { cleaned, changed } = stripLegacyByokFields(stored);
+    if (changed) writeStored(KEYS.settings, cleaned);
+    return { ...DEFAULT_SETTINGS, ...cleaned };
   },
 
   saveSettings(patch) {
     const settings = DataService.getSettings();
     for (const key of Object.keys(DEFAULT_SETTINGS)) if (key in patch) settings[key] = patch[key];
     return write(KEYS.settings, settings);
-  },
-
-  getApiKey() {
-    return DataService.getSettings().geminiApiKey;
-  },
-
-  saveApiKey(key) {
-    return DataService.saveSettings({ geminiApiKey: String(key || '').trim() });
-  },
-
-  clearApiKey() {
-    return DataService.saveSettings({ geminiApiKey: '', geminiModel: DEFAULT_SETTINGS.geminiModel });
   },
 
   getCouncilPosts() {

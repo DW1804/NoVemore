@@ -220,7 +220,7 @@ export default function Onboarding({ onDone, pairing, initialName = '' }) {
           </button>
 
           <p className="mt-3 text-center text-[11px] leading-relaxed text-cocoa-400">
-            Hồ sơ đồng bộ theo tài khoản. Khóa Gemini chỉ lưu trên thiết bị này.
+            Hồ sơ đồng bộ theo tài khoản.
           </p>
         </form>
       </div>

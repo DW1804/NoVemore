@@ -5,7 +5,7 @@ const FEATURES = [
   {
     id: 'tarot',
     title: 'Bói Tarot AI',
-    desc: 'Rút 1 hoặc 3 lá, luận giải theo đúng câu hỏi của bạn. Chạy được cả khi chưa có API key.',
+    desc: 'Rút 1 hoặc 3 lá, luận giải AI theo đúng câu hỏi của bạn (3 lượt/ngày, hết lượt dùng chế độ Offline).',
     icon: Moon,
     tint: 'from-lilac-100 to-lilac-50',
     iconTint: 'text-lilac-500',

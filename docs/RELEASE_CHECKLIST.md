@@ -119,3 +119,30 @@ Chỉ đóng Phase 5 và mở Phase 6 khi đủ bằng chứng Production và ho
 | Hồi quy 1–6 (Google Login, ghép/hủy, checklist/điểm, reconnect, Story PNG/chia sẻ/hủy, lịch sử Tarot) | CHƯA TEST | |
 
 Không merge khi còn ca bắt buộc FAIL/CHƯA TEST. Rollout Production chỉ chạy tay sau merge; ghi thời điểm riêng. Rollback DB DOWN trước khi revert App.
+
+## 6. PR 7.1 — AI Tarot (Draft / HOLD)
+
+Dot review độc lập và tất cả ca trên cùng SHA Preview / Staging `aiovnjaitjtxnyumkohd` phải PASS trước merge. Hai ca Phase 5 vẫn CHƯA TEST, không miễn kiểm tra Phase 7.
+
+Base sau #14 là `35f4d3229b97ab1d1034932da2fdf43236c90988`. Kết quả d726c50 chỉ là lịch sử. Ghi kết quả từng ca ở [PR #13](https://github.com/DW1804/NoVemore/pull/13) kèm SHA, URL chính xác, giờ ICT và bằng chứng đã ẩn bí mật. Bảng này là trạng thái trước nghiệm thu.
+
+| Ca nghiệm thu | Kết quả | SHA và bằng chứng |
+| --- | --- | --- |
+| CI, test, build, Deno check, quét secret và dọn BYOK giữ settings/lịch sử | CHƯA TEST | |
+| JWT thiếu/sai 401, giả user_id, origin 403 và preflight | CHƯA TEST | |
+| Payload sai 400 trước quota, Unicode và rút 1/3 lá trên màn hình 390px | CHƯA TEST | |
+| Trên 3 request song song chỉ 3 gọi AI, 429 Offline 0/3, reset ICT | CHƯA TEST | |
+| Lỗi Gemini, body chậm, hoàn lượt, đối soát refund lỗi, timeout 15s/20s | CHƯA TEST | |
+| AI và Offline +8 đúng một lần mỗi lượt, retry, đổi tab, rút mới | CHƯA TEST | |
+| UP/DOWN/UP, ACL/RLS và bảo toàn tarot_sessions | CHƯA TEST | |
+| Banner, /privacy, /terms dùng AI máy chủ, không hướng dẫn BYOK | CHƯA TEST | |
+| Google Login | CHƯA TEST | |
+| Ghép và hủy ghép đôi | CHƯA TEST | |
+| Checklist và điểm | CHƯA TEST | |
+| Phục hồi kết nối | CHƯA TEST | |
+| Story 9:16 | CHƯA TEST | |
+| Lịch sử Tarot, xem và xóa | CHƯA TEST | |
+
+**Trước rollout Production**, xác nhận disclosure #14 được duyệt và model hoạt động. Staging d726c50 trả 404 với mặc định và thành công với `GEMINI_MODEL=gemini-flash-lite-latest`.
+
+Đo baseline trước khi thử. Dừng nếu quota chứa dữ liệu ngoài fixture. Rollback App về Offline và xác nhận hết traffic → gỡ Edge → SQL DOWN → UP → Edge đúng SHA → Preview. Đối chiếu tarot_sessions sau từng bước và dọn riêng fixture.

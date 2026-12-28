@@ -13,18 +13,6 @@ import {
 } from '../src/lib/milestones.js';
 import { STATUSES, isCouple, statusOf } from '../src/lib/constants.js';
 
-async function loadTarotService() {
-  // src/services/TarotService.js omits the .js extension on '../data/tarot',
-  // which Vite resolves but plain Node ESM does not. Rewrite only in memory.
-  const tarotDataUrl = new URL('../src/data/tarot.js', import.meta.url).href;
-  const source = readFileSync(new URL('../src/services/TarotService.js', import.meta.url), 'utf8').replace(
-    "from '../data/tarot'",
-    `from '${tarotDataUrl}'`,
-  );
-  const encoded = Buffer.from(source, 'utf8').toString('base64');
-  return import(`data:text/javascript;base64,${encoded}`);
-}
-
 test('intimacy: levelOf and progressOf handle all tier boundaries and invalid input', () => {
   assert.equal(levelOf(-5).name, 'Mới chớm nở');
   assert.equal(levelOf(0).name, 'Mới chớm nở');
@@ -177,18 +165,16 @@ test('constants: isCouple and statusOf fallback behavior', () => {
 });
 
 test('TarotService: offline fallback works for 1-card and 3-card spreads without API key', async () => {
-  const { requestReading } = await loadTarotService();
+  const { requestReading } = await import('../src/services/TarotService.js');
   const single = await requestReading({
     question: 'Hai đứa nên đi chơi đâu?',
     cards: [{ cardId: 0, position: 'single', reversed: false }],
-    apiKey: '   ',
-    model: 'auto',
     userName: 'Linh',
     partnerName: 'Minh',
     status: 'partner',
   });
   assert.equal(single.source, 'offline');
-  assert.equal(single.note, null);
+  assert.equal(single.note, 'AI chưa khả dụng — đang hiển thị luận giải Offline.');
   assert.match(single.text, /Hai đứa nên đi chơi đâu\?/);
   assert.match(single.text, /Linh/);
   assert.match(single.text, /Minh/);
@@ -202,14 +188,12 @@ test('TarotService: offline fallback works for 1-card and 3-card spreads without
       { cardId: 1, position: 'present', reversed: false },
       { cardId: 2, position: 'future', reversed: true },
     ],
-    apiKey: '',
-    model: 'auto',
     userName: 'An',
     partnerName: '',
     status: 'single',
   });
   assert.equal(triple.source, 'offline');
-  assert.equal(triple.note, null);
+  assert.equal(triple.note, 'AI chưa khả dụng — đang hiển thị luận giải Offline.');
   assert.match(triple.text, /Quá khứ/);
   assert.match(triple.text, /Hiện tại/);
   assert.match(triple.text, /Tương lai/);
