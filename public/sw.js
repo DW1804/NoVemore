@@ -297,7 +297,10 @@ async function fetchPrecached(url) {
 
 async function networkFirstNavigation(request) {
   try {
-    return await fetch(request);
+    // cache:'no-store' bypasses the browser HTTP cache: a navigate request
+    // otherwise resolves from disk cache with HTTP 200 even when truly
+    // offline, and the /offline.html fallback would never engage.
+    return await fetch(request, { cache: 'no-store' });
   } catch (err) {
     const url = new URL(request.url);
     // Only known app routes may fall back offline, and never for URLs

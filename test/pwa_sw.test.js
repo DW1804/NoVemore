@@ -111,10 +111,10 @@ function loadSw(src = stampSrc()) {
   };
   const prevFetch = globalThis.fetch;
   const prevCaches = globalThis.caches;
-  globalThis.fetch = (req) => {
+  globalThis.fetch = (req, init) => {
     const u = typeof req === 'string' ? req : req.url;
-    fetchLog.push(u);
-    return fetchImpl(req);
+    fetchLog.push(`${u} ${init?.cache || ''}`.trim());
+    return fetchImpl(req, init);
   };
   globalThis.caches = caches;
   eval(src); // direct eval: `self`/`caches` resolve to the mocks above
@@ -131,7 +131,7 @@ function loadSw(src = stampSrc()) {
     setFetchImpl: (fn) => { fetchImpl = fn; },
     // fetch() inside the SW resolves globalThis.fetch at call time, so the
     // mock must stay installed while handlers run.
-    useFetch: (fn) => { fetchImpl = fn; globalThis.fetch = (req) => { fetchLog.push(typeof req === 'string' ? req : req.url); return fetchImpl(req); }; },
+    useFetch: (fn) => { fetchImpl = fn; globalThis.fetch = (req, init) => { fetchLog.push(`${typeof req === 'string' ? req : req.url} ${init?.cache || ''}`.trim()); return fetchImpl(req, init); }; },
     restoreFetch: () => { globalThis.fetch = prevFetch; },
   };
 }
@@ -481,5 +481,27 @@ test('sw: fresh-install failure deletes only the cache it created', async () => 
   });
   await assert.rejects(runInstall(env));
   assert.ok(env.deleted.includes(DEV_CACHE)); // created by this install -> cleaned
+  env.restoreFetch();
+});
+
+test('sw: navigate bypasses HTTP cache so the offline fallback engages', async () => {
+  const env = loadSw();
+  // Simulate the browser HTTP cache holding the app shell: a default
+  // fetch resolves 200 from cache even "offline", but cache:'no-store'
+  // reaches the network and fails — which is what triggers the fallback.
+  env.useFetch(async (req, init) => {
+    if (init?.cache === 'no-store') throw new Error('offline');
+    return mkNet(new URL(req.url, ORIGIN).href, 'text/html', { html: '<html>app shell</html>' });
+  });
+  env.getStore(DEV_CACHE).set(`${ORIGIN}/offline.html`, mkCached(`${ORIGIN}/offline.html`, 'text/html', OFFLINE_BODY));
+  const e = makeEvent(`${ORIGIN}/`, { mode: 'navigate' });
+  env.handlers.fetch(e);
+  const r = await e.__promise;
+  assert.equal(r, env.getStore(DEV_CACHE).get(`${ORIGIN}/offline.html`));
+  assert.ok(env.fetchLog.some((l) => l.endsWith('no-store')));
+  // OAuth/query navigations still never fall back
+  const e2 = makeEvent(`${ORIGIN}/?code=abc`, { mode: 'navigate' });
+  env.handlers.fetch(e2);
+  await assert.rejects(e2.__promise);
   env.restoreFetch();
 });
