@@ -1,11 +1,11 @@
 # SPEC — NoVemore
 
 - **Repo:** `DW1804/NoVemore` (`D:/NoVemore`)
-- **Mốc `main` hiện hành:** `35f4d3229b97ab1d1034932da2fdf43236c90988` (đã merge disclosure #14, Phase 6: PR #9, #10, #11, #12 đã merge & rollout Production)
+- **Mốc `main` hiện hành:** `600dbfbef4198e60a309f6c185c79451ae96e0f2` (PR #13 đã merge có điều kiện, gồm disclosure #14 tại `35f4d322`). Phase 6 đã merge và rollout Production các PR #9, #10, #11, #12.
 - **Cập nhật lần cuối:** `2026-12-27`
 - **Trạng thái Phase 5:** `GO WITH CONDITIONS` (`8 PASS`, `0 FAIL`, `2 CHƯA TEST` — giữ nguyên nguyên trạng, **không** kế thừa ngoại lệ sang Phase 7)
 - **Trạng thái Phase 6:** `GO` — hoàn tất merge và rollout Production
-- **Trạng thái Phase 7 / PR 7.1 (Server-side AI Tarot):** `Draft / HOLD` *(ưu tiên số 1 trước khi mở rộng tính năng mới)*
+- **Trạng thái Phase 7 / PR 7.1 (Server-side AI Tarot):** PR #13 đã merge có điều kiện. Production vẫn **HOLD**, chưa được duyệt.
 
 ---
 
@@ -60,9 +60,10 @@
 
 | Hạng mục | Trọng tâm | Thay đổi DB / Hạ tầng | Trạng thái |
 | :--- | :--- | :--- | :--- |
-| **PR 7.1 — Server-side AI Tarot** | Đưa AI Tarot về Supabase Edge Function (`tarot-reading`), bảo vệ API key, quota 3 lượt/ngày nguyên tử, hoàn lượt khi lỗi, gỡ BYOK client, fallback Offline Demo | Bảng `tarot_daily_usage` + 2 RPC + Edge Function `tarot-reading` + Secrets | **PR #13 — Draft / HOLD** |
-| **PR 7.2 — Backlog Tarot** | Ghi chú ngắn trong lịch sử Tarot *(nếu phản hồi Closed Beta xác nhận cần làm)* | Cột ghi chú nullable trên `tarot_sessions` | Sau PR 7.1 |
-| **PR 7.3+ — Mở rộng** | PWA (test riêng Google OAuth standalone iOS Safari) / Thông báo / Game 2 người Realtime / Watch Party YouTube (cuối cùng do rủi ro autoplay iOS Safari) | Tùy hạng mục | Chưa mở |
+| **PR 7.1 — Server-side AI Tarot** | Đưa AI Tarot về Supabase Edge Function (`tarot-reading`), bảo vệ API key, quota 3 lượt/ngày nguyên tử, hoàn lượt khi lỗi, gỡ BYOK client, fallback Offline Demo | Bảng `tarot_daily_usage` + 2 RPC + Edge Function `tarot-reading` + Secrets | **#13 đã merge có điều kiện tại 600dbfbe, chưa duyệt Production** |
+| **PR 7.2 — PWA-A** | Cài đặt và đăng nhập khi có mạng (mục 5) | Tệp tĩnh, không đổi DB | CHƯA TEST |
+| **Backlog Tarot** | Ghi chú ngắn trong lịch sử Tarot *(nếu phản hồi Closed Beta xác nhận cần làm)* | Cột ghi chú nullable trên `tarot_sessions` | Sau PR 7.1 |
+| **PR 7.3+ — Mở rộng** | Thông báo / Game 2 người Realtime / Watch Party YouTube (cuối cùng do rủi ro autoplay iOS Safari) | Tùy hạng mục | Chưa mở |
 
 ---
 
@@ -192,3 +193,20 @@ Khi trang hiển thị, client gom tín hiệu trong 150 ms. `App.jsx` thay dữ
 - Trigger BEFORE INSERT/UPDATE chặn trước trigger điểm; cấm sửa author_id/created_at. Lượt thành công bài/bình luận khi đã ghép đôi +5; lượt từ chối +0, like/helpful không cộng điểm. Role quản trị DB seed trực tiếp được miễn rate limit theo điều kiện role chặt nhưng vẫn phải qua CHECK.
 - Giữ `council_feed` không trả author_id, cả bài và bình luận ẩn danh với người đọc. Authenticated không SELECT trực tiếp bảng gốc hay bảng rate limit. Không đổi Phase 1–5, Auth Hook PR 6.1, localStorage ngoài DataService, hoặc dữ liệu dự án.
 - UP `supabase/phase6_2_council_antispam.sql` idempotent; DOWN `supabase/phase6_2_council_antispam_down.sql` đối xứng, thứ tự DB trước → App sau. Trước merge: toàn bộ gate PR 6.2 trong RELEASE_CHECKLIST phải PASS trên cùng SHA đúng Preview/Staging; không dùng ngoại lệ Phase 5. Production chỉ chạy tay UP sau merge và duyệt riêng.
+
+## 5. Phase 7.2 — PWA-A khi có mạng
+
+Mốc đối chiếu ngày 27/12/2026 là main `600dbfbe` (#13 đã merge có điều kiện), đã gồm disclosure #14 (`35f4d322`). Các ghi chú Draft/HOLD và kết quả ở mục 4 của SPEC và mục 6 của checklist ghi nhận từng đợt trước. Giữ nguyên các ca **CHƯA TEST**. AI Production vẫn **HOLD**, chưa được duyệt.
+
+### Cài đặt và điều hướng
+
+Ở mốc này, React/Vite dùng `index.html` với `viewport-fit=cover` và màu chủ đề, chưa liên kết manifest. PWA-A cần manifest cùng origin HTTPS, tên đầy đủ và tên ngắn NoVemore, `start_url` và `scope` đều là `/`, `display: standalone`, màu nền và màu chủ đề phù hợp. Cung cấp PNG 192×192 và 512×512, biểu tượng maskable có vùng an toàn và apple-touch-icon 180×180. Kiểm tra tên, hình và cửa sổ khi mở từ biểu tượng trên từng nền tảng ở mục 7 checklist.
+
+`App.jsx` đọc pathname, dùng History API và popstate cho `/privacy`, `/terms`. Các tab trong ứng dụng dùng trạng thái React. Giữ rewrite SPA của Vercel cho đường dẫn trực tiếp, kiểm tra riêng để manifest và ảnh không nhận HTML. Giữ khoảng đệm safe area của BottomNav và nội dung, kiểm tra thêm mép trên, hai cạnh ngang, hộp thoại và bàn phím.
+
+### Phiên và dữ liệu
+
+- Giữ `AuthProvider`, `useAuth` và `onAuthStateChange` của AuthContext. Google OAuth dùng `redirectTo: window.location.origin`. Sau bước xác thực Supabase, ứng dụng phải trở về đúng origin HTTPS Preview khởi tạo. Không ép chuyển miền, sao chép token hay giả định Safari và ứng dụng màn hình chính chia sẻ phiên.
+- UI gọi qua `src/services` và `DataService`. Giữ RLS, quyền theo người dùng/cặp đôi và khóa `novemore.v2.*` hiện có (gồm `novemore.v2.settings`). Không thêm kho phiên hoặc bản sao dữ liệu riêng.
+- Giữ `snapshot` và `watchCouple` cho Realtime, luồng `requestTarot`, disclosure, hạn mức, lịch sử và quy tắc cộng điểm. Mở lại ứng dụng không được tự rút bài, trừ lượt hay cộng điểm.
+- Loại PWA-B khỏi đợt này. Không đăng ký service worker (SW), cache ngoại tuyến, đồng bộ nền hoặc push. Offline Demo của Tarot không bảo đảm ứng dụng mở được khi mất mạng.

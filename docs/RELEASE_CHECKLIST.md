@@ -146,3 +146,40 @@ Base sau #14 là `35f4d3229b97ab1d1034932da2fdf43236c90988`. Kết quả d726c50
 **Trước rollout Production**, xác nhận disclosure #14 được duyệt và model hoạt động. Staging d726c50 trả 404 với mặc định và thành công với `GEMINI_MODEL=gemini-flash-lite-latest`.
 
 Đo baseline trước khi thử. Dừng nếu quota chứa dữ liệu ngoài fixture. Rollback App về Offline và xác nhận hết traffic → gỡ Edge → SQL DOWN → UP → Edge đúng SHA → Preview. Đối chiếu tarot_sessions sau từng bước và dọn riêng fixture.
+
+
+## 7. Phase 7.2 — PWA-A
+
+Mục này áp dụng riêng cho PWA-A trên nền #13 và #14 đã merge. Giữ nguyên bằng chứng lịch sử ở mục 6. Không chạy các bước thay đổi cấu hình, SQL, Edge hay Production trong đợt này.
+
+Ghi riêng từng ca theo mẫu **SHA đầy đủ | URL deployment | ngày giờ | thiết bị, OS, trình duyệt và phiên bản | tab/standalone | thao tác và kết quả thực tế | PASS/FAIL/CHƯA TEST | ảnh hoặc log đã che dữ liệu nhạy cảm**. Bỏ query, fragment, mã OAuth và token khỏi bằng chứng. Khi đổi SHA hoặc origin, chạy lại trên bản mới.
+
+### 7.1. Local — CHƯA TEST trên bản tích hợp PWA-A
+
+- [ ] Chạy `npm test`, `npm run build`, `git diff --check`, ghi mã thoát. Kiểm tra tệp trong dist theo SPEC mục 5, kích thước ảnh, liên kết manifest và apple-touch-icon. Không có đăng ký SW hoặc cache PWA-B.
+- [ ] Soát diff để loại trừ secret, thay đổi env, DB, RLS, Auth, hợp đồng dịch vụ và logic điểm. Build local không chứng minh cài đặt hoặc OAuth thành công.
+
+### 7.2. Vercel Preview — CHƯA TEST
+
+- [ ] Đối chiếu SHA với deployment HTTPS và chỉ dùng Supabase Staging `aiovnjaitjtxnyumkohd`. Kiểm tra origin chính xác trong Redirect URLs và quyền truy cập Edge nếu dùng. Dừng nếu thiếu cấu hình hoặc sai đích. Không dùng localhost, wildcard hay Production (kể cả `novemore-staging.vercel.app`).
+- [ ] Trước và sau Google OAuth, tải lại Preview và kiểm tra trong DevTools. Trang không bị service worker kiểm soát (`navigator.serviceWorker.controller === null`). Cache Storage của origin không chứa URL OAuth, token hoặc dữ liệu cá nhân. Chỉ ghi kết quả, không lưu URL callback, nội dung cache hay bí mật vào bằng chứng.
+- [ ] Manifest và từng icon trả 200, đúng MIME và nội dung, không bị rewrite sang HTML. Kiểm tra scope, URL mở, display, màu và cảnh báo cài đặt. Mở trực tiếp, tải lại và quay lại từ `/`, `/privacy`, `/terms` trước và sau đăng nhập.
+- [ ] Với tài khoản thử, kiểm tra quyền truy cập đúng cặp, Realtime giữa hai phiên, cài đặt sau tải lại, banner trước rút Tarot, lịch sử và điểm. Đối chiếu trước/sau mở lại để phát hiện đăng ký lặp, mất dữ liệu hoặc phát sinh lượt và điểm ngoài ý muốn.
+
+### 7.3. Thiết bị thật trên cùng Preview
+
+| Nền tảng | Thao tác và điều kiện đạt | Kết quả |
+| --- | --- | --- |
+| Android Chrome | Chọn cài ứng dụng, mở từ màn hình chính, kiểm tra tên, icon maskable và cửa sổ standalone. | CHƯA TEST |
+| iOS Safari | Kiểm tra đăng nhập trong Safari, dùng Chia sẻ → Thêm vào MH chính, kiểm tra tên và apple-touch-icon. | CHƯA TEST |
+| iOS standalone | Mở từ biểu tượng, đăng nhập từ chính ứng dụng và kiểm tra phiên khi quay lại từ Safari. Chỉ Safari có phiên thì ca standalone chưa đạt. | CHƯA TEST |
+| Desktop Edge | Cài từ menu Ứng dụng, đóng trình duyệt, mở lại từ hệ điều hành trong cửa sổ riêng, kiểm tra icon và đổi kích thước. | CHƯA TEST |
+
+- [ ] Trên mỗi nền tảng, thử riêng tab và standalone. Đăng nhập Google phải về đúng origin HTTPS Preview ban đầu, đúng tài khoản, không lặp đăng nhập. Tải lại, chuyển nền, đóng hẳn và mở lại trong cùng chế độ phải giữ phiên. Đăng xuất rồi mở lại phải yêu cầu đăng nhập. Ghi rõ nơi nhận callback và nơi có phiên.
+- [ ] Trên điện thoại xoay dọc/ngang, mở bàn phím và hộp thoại. Tai thỏ, thanh Home và thanh điều hướng không che nội dung hoặc nút. Không dùng giả lập để đánh PASS thiết bị thật.
+
+### 7.4. Điều kiện merge và phát hành sau này
+
+- [ ] Chỉ đề nghị merge khi các ca 7.1–7.3 đạt trên cùng bản tích hợp, có bằng chứng và review phạm vi. FAIL hoặc CHƯA TEST giữ trạng thái chờ, ghi lỗi và người phụ trách. Không suy diễn PASS từ #13/#14.
+- [ ] **Production tương lai — CHƯA TEST.** Sau merge và phê duyệt riêng, ghi deployment ổn định để quay lui, phát hành SHA đã duyệt, kiểm tra cài mới, bản đã cài, OAuth, phiên và dữ liệu trên miền phát hành. Không tự bật AI.
+- [ ] Nếu mở ứng dụng lỗi, sai origin, mất phiên hoặc sai dữ liệu, dừng phát hành và khôi phục deployment ổn định. Kiểm tra lại cả tab và biểu tượng đã cài, ghi SHA/URL trước và sau cùng lỗi còn tồn tại. Không xóa dữ liệu người dùng hay rollback DB cho PWA-A.

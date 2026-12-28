@@ -1,0 +1,32 @@
+{
+  "name": "NoVemore",
+  "short_name": "NoVemore",
+  "description": "NoVemore — không gian giúp các cặp đôi và người đang tìm hiểu tăng độ gần gũi.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#FFFBF7",
+  "theme_color": "#FFFBF7",
+  "lang": "vi",
+  "categories": ["lifestyle", "social"],
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
