@@ -78,7 +78,7 @@ export default function CoupleTab({
         </div>
 
         <div className="relative">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-white/70 px-3 py-1 text-[11px] font-semibold uppercase tracking-wide text-blush-500">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-white/70 px-3 py-1 text-[11px] font-semibold uppercase tracking-wide text-cocoa-600">
             <Sparkles className="h-3 w-3" /> Chuyện của hai đứa
           </span>
 
@@ -120,7 +120,7 @@ export default function CoupleTab({
                 <CalendarDays className="h-4 w-4 text-lilac-500" />
                 <span className="text-[13px] text-cocoa-600">
                   Còn <b className="text-cocoa-800">{nearest.days - days}</b> ngày tới{' '}
-                  <b className="text-blush-500">{nearest.label}</b>
+                  <b className="text-cocoa-600">{nearest.label}</b>
                 </span>
               </div>
               <button
