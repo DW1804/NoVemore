@@ -209,6 +209,7 @@ Mốc đối chiếu ngày 27/12/2026 là main `600dbfbe` (#13 đã merge có đ
 
 - Giữ `AuthProvider`, `useAuth` và `onAuthStateChange` của AuthContext. Google OAuth dùng `redirectTo: window.location.origin`. Sau bước xác thực Supabase, ứng dụng phải trở về đúng origin HTTPS Preview khởi tạo. Không ép chuyển miền, sao chép token hay giả định Safari và ứng dụng màn hình chính chia sẻ phiên.
 - UI gọi qua `src/services` và `DataService`. Giữ RLS, quyền theo người dùng/cặp đôi và khóa `novemore.v2.*` hiện có (gồm `novemore.v2.settings`). Không thêm kho phiên hoặc bản sao dữ liệu riêng.
+- Khi đăng xuất, khóa giao diện trước khi gọi máy chủ. DataService quản lý các khóa novemore.v2.authLock (mã lần khóa), novemore.v2.authGrant (mã lần khóa và ID người dùng đã xác thực lại), novemore.v2.authRevoked (mã lần khóa đã hoàn tất đăng xuất), và novemore.v2.oauthIntent trong sessionStorage của tab chuyển hướng. Không lưu token trong các dấu này. Khi chưa xác nhận thu hồi, chỉ báo đã khóa cục bộ. Tab khác, reload và trang khôi phục phải kiểm tra khóa trước khi hiện dữ liệu. Chỉ xác thực mới được cấp quyền sau khóa.
 - Giữ `snapshot` và `watchCouple` cho Realtime, luồng `requestTarot`, disclosure, hạn mức, lịch sử và quy tắc cộng điểm. Mở lại ứng dụng không được tự rút bài, trừ lượt hay cộng điểm.
 - Loại PWA-B khỏi đợt này. Không đăng ký service worker (SW), cache ngoại tuyến, đồng bộ nền hoặc push. Offline Demo của Tarot không bảo đảm ứng dụng mở được khi mất mạng.
 
