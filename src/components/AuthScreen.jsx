@@ -9,7 +9,7 @@ const GENERIC_GOOGLE_ERROR =
   'Không thể đăng nhập bằng Google lúc này. Vui lòng thử lại sau.';
 
 export default function AuthScreen({ onNavigate }) {
-  const { signInWithGoogle, signInWithEmail } = useAuth();
+  const { notice, pending, signInWithGoogle, signInWithEmail } = useAuth();
   const openLegal = (event, path) => {
     if (!onNavigate || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
     event.preventDefault();
@@ -54,7 +54,7 @@ export default function AuthScreen({ onNavigate }) {
     }
   };
   return (
-    <div className="min-h-screen bg-[#FFF5F7] flex flex-col items-center justify-center p-4 relative overflow-hidden font-sans">
+    <div className="min-h-screen bg-[#FFF5F7] flex flex-col items-center justify-center p-4 relative overflow-x-hidden [&_button:focus-visible]:outline [&_button:focus-visible]:outline-blue-800 font-sans">
       <BackgroundDecor />
       {embedded && (
         <aside className="relative mb-4 flex max-w-md items-start gap-3 rounded-2xl bg-lilac-50 p-4 text-sm text-cocoa-700">
@@ -73,6 +73,9 @@ export default function AuthScreen({ onNavigate }) {
           <p className="text-gray-500 text-sm mt-1">Không gian số ngọt ngào dành riêng cho hai ta</p>
         </div>
 
+        <p className="mb-4 text-sm text-gray-800">Tải lại, mở lại hoặc quay lại trang sẽ khóa phiên. Hãy đăng nhập lại. Đăng nhập ở thẻ khác sẽ khóa thẻ này.</p>
+        <p className="mb-4 text-sm text-gray-800">Google đang chờ kiểm chứng và chưa thể mở khóa. Bạn không cần tạo mật khẩu.</p>
+        <p role="status" className="text-sm text-gray-800 mb-2">{notice}</p>
         {errorMessage && (
           <div role="alert" className="mb-6 p-4 bg-rose-50 border border-rose-200 text-rose-700 rounded-2xl text-sm flex items-center gap-3">
             <AlertCircle className="w-5 h-5 text-rose-500 shrink-0" />
@@ -82,7 +85,7 @@ export default function AuthScreen({ onNavigate }) {
 
         <button
           onClick={handleGoogleLogin}
-          disabled={loading}
+          disabled={loading || pending}
           className="w-full py-3.5 px-4 bg-white hover:bg-gray-50 text-gray-700 font-medium rounded-2xl border border-gray-200 shadow-sm flex items-center justify-center gap-3 transition-all"
         >
           <svg className="w-5 h-5" viewBox="0 0 24 24">
@@ -154,7 +157,7 @@ export default function AuthScreen({ onNavigate }) {
           </div>
           <button
             type="submit"
-            disabled={loading}
+            disabled={loading || pending}
             className="w-full py-3.5 px-4 bg-gradient-to-r from-rose-500 to-pink-500 hover:from-rose-600 hover:to-pink-600 text-white font-medium rounded-2xl shadow-lg shadow-pink-200 flex items-center justify-center gap-2 mt-2 disabled:opacity-50"
           >
             <span>Đăng nhập</span>

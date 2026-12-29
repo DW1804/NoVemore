@@ -210,3 +210,21 @@ Mốc đối chiếu ngày 27/12/2026 là main `600dbfbe` (#13 đã merge có đ
 - UI gọi qua `src/services` và `DataService`. Giữ RLS, quyền theo người dùng/cặp đôi và khóa `novemore.v2.*` hiện có (gồm `novemore.v2.settings`). Không thêm kho phiên hoặc bản sao dữ liệu riêng.
 - Giữ `snapshot` và `watchCouple` cho Realtime, luồng `requestTarot`, disclosure, hạn mức, lịch sử và quy tắc cộng điểm. Mở lại ứng dụng không được tự rút bài, trừ lượt hay cộng điểm.
 - Loại PWA-B khỏi đợt này. Không đăng ký service worker (SW), cache ngoại tuyến, đồng bộ nền hoặc push. Offline Demo của Tarot không bảo đảm ứng dụng mở được khi mất mạng.
+
+## Auth v5 — Staging only, HOLD MERGE
+
+Only aiovnjaitjtxnyumkohd. Each attempt supersedes earlier tabs via Web Locks
+and novemore.v2.auth_state containing schemaVersion 1 and integer epoch only.
+An isolated SDK client keeps credentials in memory. Reload, pagehide, BFCache
+restore, expiry and lost continuity require another login. Only explicit
+password success plus matching remote getUser and live intent opens Workspace.
+Server logout evidence requires the matching local POST and direct 204.
+Outstanding access tokens may remain valid. No remote records are deleted.
+
+Google-only remains blocked pending trusted transaction-bound fresh identity
+evidence and authorized QA. Popup code and SDK flowId bind PKCE but do not
+prove freshness. Neither account choice, prompt, max_age nor JWT iat suffices.
+Verify redirect allowlist, opener continuity, existing Google SSO and fresh
+reauthentication on a verified staging preview before lifting HOLD.
+See https://developers.google.com/identity/openid-connect/openid-connect
+and https://supabase.com/docs/guides/auth/sessions/pkce-flow.
