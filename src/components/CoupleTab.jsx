@@ -19,7 +19,7 @@ function MilestoneRow({ milestone, days }) {
         </div>
         <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-cream-200">
           <div
-            className="h-full rounded-full bg-gradient-to-r from-lilac-300 to-blush-300 transition-all duration-700"
+            className="h-full rounded-full bg-gradient-to-r from-lilac-300 to-blush-300 motion-safe:transition-all motion-safe:duration-700"
             style={{ width: `${pct}%` }}
           />
         </div>
@@ -62,7 +62,7 @@ export default function CoupleTab({
   const isPending = coupleInfo?.status === 'pending';
 
   return (
-    <div className="space-y-5 [&_button]:min-h-10 [&_button]:min-w-10 [&_input]:min-h-10 [&_:focus-visible]:ring-2 [&_:focus-visible]:ring-blush-400 [&_:focus-visible]:ring-offset-1">
+    <div className="space-y-5 [&_button]:min-h-10 [&_button]:min-w-10 [&_input]:min-h-10 [&_:focus-visible]:ring-2 [&_:focus-visible]:ring-cocoa-600 [&_:focus-visible]:ring-offset-1">
       {isPending && (
         <section className="rounded-3xl bg-white p-5 text-center">
           Mã mời của bạn <strong className="tracking-widest">{coupleInfo.invite_code}</strong>
@@ -107,7 +107,7 @@ export default function CoupleTab({
               <p className="mt-1 text-sm text-cocoa-500">Thêm ngày hai bạn bắt đầu để mình đếm giúp nhé.</p>
               <button
                 onClick={onGoSettings}
-                className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-xs font-semibold text-cocoa-700 shadow-card transition hover:bg-blush-50"
+                className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-xs font-semibold text-cocoa-700 shadow-card motion-safe:transition hover:bg-blush-50"
               >
                 <CalendarDays className="h-3.5 w-3.5" /> Thiết lập ngay
               </button>
@@ -125,7 +125,7 @@ export default function CoupleTab({
               </div>
               <button
                 onClick={onPreviewAnniversary}
-                className="inline-flex items-center gap-1.5 rounded-2xl bg-cocoa-800 px-3.5 py-2.5 text-[13px] font-semibold text-cream-50 transition hover:bg-cocoa-900 active:scale-[0.98]"
+                className="inline-flex items-center gap-1.5 rounded-2xl bg-cocoa-800 px-3.5 py-2.5 text-[13px] font-semibold text-cream-50 motion-safe:transition hover:bg-cocoa-900 motion-safe:active:scale-[0.98]"
               >
                 <Bell className="h-3.5 w-3.5" /> Xem thử thông báo kỷ niệm
               </button>
@@ -161,15 +161,15 @@ export default function CoupleTab({
 
         <div className="mt-4 flex items-end justify-between">
           <p className="font-display text-xl font-bold text-cocoa-800">{progress.level.name}</p>
-          <p className="text-sm font-semibold text-blush-500">
+          <p className="text-sm font-semibold text-cocoa-600">
             {intimacy.points}
-            <span className="text-xs font-medium text-cocoa-300"> điểm</span>
+            <span className="text-xs font-medium"> điểm</span>
           </p>
         </div>
 
         <div className="mt-2.5 h-3 overflow-hidden rounded-full bg-cream-200">
           <div
-            className="h-full rounded-full bg-gradient-to-r from-blush-300 via-blush-400 to-lilac-400 transition-all duration-700 ease-out"
+            className="h-full rounded-full bg-gradient-to-r from-blush-300 via-blush-400 to-lilac-400 motion-safe:transition-all motion-safe:duration-700 ease-out"
             style={{ width: `${Math.max(progress.pct, 3)}%` }}
           />
         </div>
@@ -229,7 +229,7 @@ export default function CoupleTab({
         </div>
 
         <div role="group" aria-label="Lọc trạng thái checklist" className="mt-2 flex flex-wrap gap-1">
-          {Object.entries({ all: 'Tất cả', pending: 'Chưa làm', done: 'Đã xong' }).map(([key, label]) => (
+          {Object.entries({ all: 'Tất cả', pending: 'Chưa hoàn thành', done: 'Đã hoàn thành' }).map(([key, label]) => (
             <button
               key={key}
               aria-pressed={status === key}
@@ -245,7 +245,7 @@ export default function CoupleTab({
           {visibleItems.map((item) => (
             <li
               key={item.id}
-              className={`group flex items-center gap-3 rounded-2xl border px-3 py-2.5 transition ${
+              className={`group flex items-center gap-3 rounded-2xl border px-3 py-2.5 motion-safe:transition ${
                 item.done ? 'border-blush-100 bg-blush-50/60' : 'border-cream-200 bg-white/60 hover:border-blush-200'
               }`}
             >
@@ -254,7 +254,7 @@ export default function CoupleTab({
                 disabled={busy}
                 aria-pressed={item.done}
                 aria-label={item.done ? 'Bỏ hoàn thành' : 'Đánh dấu hoàn thành'}
-                className={`grid h-10 w-10 shrink-0 place-items-center rounded-lg border transition ${
+                className={`grid h-10 w-10 shrink-0 place-items-center rounded-lg border motion-safe:transition ${
                   item.done
                     ? 'border-blush-300 bg-blush-100 text-cocoa-800'
                     : 'border-cocoa-500 bg-white text-transparent hover:border-blush-300'
@@ -264,7 +264,7 @@ export default function CoupleTab({
               </button>
 
               <span
-                className={`min-w-0 flex-1 [overflow-wrap:anywhere] text-[13.5px] leading-snug transition ${
+                className={`min-w-0 flex-1 [overflow-wrap:anywhere] text-[13.5px] leading-snug motion-safe:transition ${
                   item.done ? 'text-cocoa-600 line-through' : 'text-cocoa-700'
                 }`}
               >
@@ -272,10 +272,12 @@ export default function CoupleTab({
               </span>
 
               <button
-                onClick={() => onRemove(item.id)}
+                onClick={() => {
+                  if (window.confirm(`Xóa hoạt động “${item.text}”?`)) onRemove(item.id);
+                }}
                 disabled={busy}
                 aria-label="Xoá hoạt động"
-                className="grid shrink-0 place-items-center rounded-lg text-cocoa-600 transition hover:bg-blush-100 hover:text-cocoa-800"
+                className="grid shrink-0 place-items-center rounded-lg text-cocoa-600 motion-safe:transition hover:bg-blush-100 hover:text-cocoa-800"
               >
                 <Trash2 className="h-3.5 w-3.5" />
               </button>
@@ -315,7 +317,7 @@ export default function CoupleTab({
           <button
             type="submit"
             disabled={busy || !draft.trim()}
-            className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-blush-200 text-cocoa-800 shadow-card transition hover:bg-blush-300 active:scale-95 disabled:opacity-40"
+            className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-blush-200 text-cocoa-800 shadow-card motion-safe:transition hover:bg-blush-300 motion-safe:active:scale-95 disabled:opacity-40"
             aria-label="Thêm hoạt động"
           >
             <Plus className="h-4 w-4" strokeWidth={2.6} />
