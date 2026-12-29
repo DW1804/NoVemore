@@ -306,14 +306,23 @@ async function networkFirstNavigation(request) {
     // Only known app routes may fall back offline, and never for URLs
     // carrying a query string (e.g. OAuth /?code=... callbacks).
     if (url.search !== '' || !FALLBACK_PATHS.has(url.pathname)) throw err;
-    const cache = await caches.open(CACHE_NAME);
-    // ONLY the standalone offline page is served — fully validated. The
-    // "/" app shell is never a fallback (localStorage anonymity risk).
-    const offline = await cache.match('/offline.html');
-    if (await usableOfflineCached(offline, new URL('/offline.html', self.location.origin))) {
-      return offline;
+    try {
+      // Never fall back to the app shell or unverified cached bytes.
+      const cache = await caches.open(CACHE_NAME);
+      const offline = await cache.match('/offline.html');
+      if (await usableOfflineCached(offline, new URL('/offline.html', self.location.origin))) {
+        return offline;
+      }
+    } catch {
+      // Cache access and verification can fail even after a successful install.
     }
-    throw err;
+    return new Response('Không thể tải trang. Hãy kết nối mạng và thử lại.', {
+      status: 503,
+      headers: {
+        'Content-Type': 'text/plain; charset=utf-8',
+        'Cache-Control': 'no-store',
+      },
+    });
   }
 }
 

@@ -231,12 +231,12 @@ test('sw: fetch handler — navigate offline falls back only to offline.html', a
   e = makeEvent(`${ORIGIN}/?code=abc`, { mode: 'navigate' });
   env.handlers.fetch(e);
   await assert.rejects(e.__promise);
-  // unusable cached offline.html -> propagate, never serve the "/" shell
+  // unusable cached offline.html -> static 503, never serve the "/" shell
   const good = env.getStore(DEV_CACHE).get(`${ORIGIN}/offline.html`);
   env.getStore(DEV_CACHE).set(`${ORIGIN}/offline.html`, { ok: false, status: 500, redirected: false, url: `${ORIGIN}/offline.html`, headers: mkHeaders('text/html') });
   e = makeEvent(`${ORIGIN}/`, { mode: 'navigate' });
   env.handlers.fetch(e);
-  await assert.rejects(e.__promise);
+  await assertOffline503(await e.__promise);
   env.getStore(DEV_CACHE).set(`${ORIGIN}/offline.html`, good);
   env.restoreFetch();
 });
@@ -418,6 +418,34 @@ test('sw: failed install never deletes a marked (previously good) cache', async 
   env.restoreFetch();
 });
 
+async function assertOffline503(response) {
+  assert.equal(response.status, 503);
+  assert.equal(response.headers.get('cache-control'), 'no-store');
+  assert.equal(response.headers.get('content-type'), 'text/plain; charset=utf-8');
+  assert.equal(await response.text(), 'Không thể tải trang. Hãy kết nối mạng và thử lại.');
+}
+
+test('sw: missing or unreadable offline page returns static 503 only on network failure', async (t) => {
+  const env = loadSw();
+  t.after(env.restoreFetch);
+  env.useFetch(async () => { throw new Error('offline'); });
+  const navigate = () => {
+    const event = makeEvent(ORIGIN + '/terms', { mode: 'navigate' });
+    env.handlers.fetch(event);
+    return event.__promise;
+  };
+  await assertOffline503(await navigate());
+  const url = ORIGIN + '/offline.html';
+  const broken = mkCached(url, 'text/html');
+  broken.arrayBuffer = async () => { throw new Error('read failed'); };
+  env.getStore(DEV_CACHE).set(url, broken);
+  await assertOffline503(await navigate());
+  const online = mkNet(ORIGIN + '/terms', 'text/html', { status: 502 });
+  env.setFetchImpl(async () => online);
+  assert.equal(await navigate(), online);
+  assert.deepEqual(env.puts, []);
+});
+
 test('sw: tampered cached offline.html (app-shell 200) is never served', async () => {
   const env = loadSw(); // stamped with GOOD_HASH = sha256(OFFLINE_BODY)
   env.useFetch(async () => { throw new Error('offline'); });
@@ -428,7 +456,7 @@ test('sw: tampered cached offline.html (app-shell 200) is never served', async (
   );
   const e = makeEvent(`${ORIGIN}/`, { mode: 'navigate' });
   env.handlers.fetch(e);
-  await assert.rejects(e.__promise); // original network error propagates
+  await assertOffline503(await e.__promise);
   // control: the genuine offline.html body IS served
   env.getStore(DEV_CACHE).set(`${ORIGIN}/offline.html`, mkCached(`${ORIGIN}/offline.html`, 'text/html', OFFLINE_BODY));
   const e2 = makeEvent(`${ORIGIN}/privacy`, { mode: 'navigate' });
