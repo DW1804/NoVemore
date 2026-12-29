@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Bell, CalendarDays, Check, CheckCircle2, Heart, Plus, Sparkles, Trash2, Trophy } from 'lucide-react';
+import { Bell, CalendarDays, Check, CheckCircle2, Heart, Plus, Search, Sparkles, Trash2, Trophy, X } from 'lucide-react';
+import { countChecklist, filterChecklist } from '../lib/checklistFilter';
 import { daysTogether, formatDate, nextMilestones } from '../lib/milestones';
 import { progressOf, LEVELS } from '../lib/intimacy';
 
@@ -14,7 +15,7 @@ function MilestoneRow({ milestone, days }) {
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline justify-between gap-2">
           <p className="truncate text-[13px] font-semibold text-cocoa-700">{milestone.label}</p>
-          <p className="shrink-0 text-[11px] text-cocoa-400">còn {milestone.days - days} ngày</p>
+          <p className="shrink-0 text-[11px] text-cocoa-600">còn {milestone.days - days} ngày</p>
         </div>
         <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-cream-200">
           <div
@@ -36,8 +37,11 @@ export default function CoupleTab({
   onRemove,
   onPreviewAnniversary,
   onGoSettings,
+  busy = false,
 }) {
   const [draft, setDraft] = useState('');
+  const [query, setQuery] = useState('');
+  const [status, setStatus] = useState('all');
   const coupleInfo = user.couple;
   const hasDate = Boolean(user.startDate || coupleInfo?.start_date);
   const activeStartDate = coupleInfo?.start_date || user.startDate;
@@ -45,11 +49,12 @@ export default function CoupleTab({
   const upcoming = nextMilestones(days, 3);
   const nearest = upcoming[0];
   const progress = progressOf(intimacy.points);
-  const doneCount = checklist.filter((item) => item.done).length;
+  const counts = countChecklist(checklist);
+  const visibleItems = filterChecklist(checklist, { query, status });
 
   const submit = async (event) => {
     event.preventDefault();
-    if (!draft.trim()) return;
+    if (busy || !draft.trim()) return;
     if (!(await onAdd(draft))) return;
     setDraft('');
   };
@@ -57,7 +62,7 @@ export default function CoupleTab({
   const isPending = coupleInfo?.status === 'pending';
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-5 [&_button]:min-h-10 [&_button]:min-w-10 [&_input]:min-h-10 [&_:focus-visible]:ring-2 [&_:focus-visible]:ring-blush-400 [&_:focus-visible]:ring-offset-1">
       {isPending && (
         <section className="rounded-3xl bg-white p-5 text-center">
           Mã mời của bạn <strong className="tracking-widest">{coupleInfo.invite_code}</strong>
@@ -90,10 +95,10 @@ export default function CoupleTab({
               <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-cocoa-600">
                 <Heart className="h-3.5 w-3.5 text-blush-400" fill="currentColor" strokeWidth={0} />
                 <span className="font-semibold text-cocoa-800">{user.name}</span>
-                <span className="text-cocoa-400">&</span>
+                <span className="text-cocoa-600">&</span>
                 <span className="font-semibold text-cocoa-800">{user.partnerName || 'người ấy'}</span>
                 <span className="text-cocoa-300">·</span>
-                <span className="text-cocoa-400">từ {formatDate(user.startDate)}</span>
+                <span className="text-cocoa-600">từ {formatDate(user.startDate)}</span>
               </p>
             </>
           ) : (
@@ -102,7 +107,7 @@ export default function CoupleTab({
               <p className="mt-1 text-sm text-cocoa-500">Thêm ngày hai bạn bắt đầu để mình đếm giúp nhé.</p>
               <button
                 onClick={onGoSettings}
-                className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-xs font-semibold text-blush-500 shadow-card transition hover:bg-blush-50"
+                className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-xs font-semibold text-cocoa-700 shadow-card transition hover:bg-blush-50"
               >
                 <CalendarDays className="h-3.5 w-3.5" /> Thiết lập ngay
               </button>
@@ -133,7 +138,7 @@ export default function CoupleTab({
         <section className="rounded-4xl border border-white/70 bg-white/80 p-5 shadow-card backdrop-blur sm:p-6">
           <div className="mb-4 flex items-center justify-between">
             <h2 className="font-display text-base font-bold text-cocoa-800">Cột mốc sắp tới</h2>
-            <span className="text-[11px] font-medium text-cocoa-400">3 mốc gần nhất</span>
+            <span className="text-[11px] font-medium text-cocoa-600">3 mốc gần nhất</span>
           </div>
           <div className="space-y-3.5">
             {upcoming.map((milestone) => (
@@ -147,7 +152,7 @@ export default function CoupleTab({
         <div className="flex items-start justify-between gap-3">
           <div>
             <h2 className="font-display text-base font-bold text-cocoa-800">Độ thân thiết</h2>
-            <p className="mt-0.5 text-xs text-cocoa-400">Tăng dần khi hai bạn hoàn thành hoạt động và chơi câu hỏi</p>
+            <p className="mt-0.5 text-xs text-cocoa-600">Tăng dần khi hai bạn hoàn thành hoạt động và chơi câu hỏi</p>
           </div>
           <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-blush-50 text-lg">
             {progress.level.emoji}
@@ -169,7 +174,7 @@ export default function CoupleTab({
           />
         </div>
 
-        <div className="mt-2 flex items-center justify-between text-[11px] text-cocoa-400">
+        <div className="mt-2 flex items-center justify-between text-[11px] text-cocoa-600">
           <span>
             Cấp {progress.levelIndex + 1}/{LEVELS.length}
           </span>
@@ -182,9 +187,9 @@ export default function CoupleTab({
           {progress.level.note}
         </p>
 
-        <div className="mt-3 flex items-center gap-2 text-[11px] font-medium text-cocoa-400">
+        <div className="mt-3 flex items-center gap-2 text-[11px] font-medium text-cocoa-600">
           <Trophy className="h-3.5 w-3.5 text-blush-300" />
-          Đã hoàn thành {doneCount}/{checklist.length} hoạt động
+          Đã hoàn thành {counts.done}/{counts.all} hoạt động
         </div>
       </section>
 
@@ -192,15 +197,52 @@ export default function CoupleTab({
         <div className="flex items-center justify-between">
           <div>
             <h2 className="font-display text-base font-bold text-cocoa-800">Checklist hoạt động</h2>
-            <p className="mt-0.5 text-xs text-cocoa-400">Mỗi việc tick xong là +5 điểm thân thiết</p>
+            <p className="mt-0.5 text-xs text-cocoa-600">Mỗi việc tick xong là +5 điểm thân thiết</p>
           </div>
-          <span className="rounded-full bg-blush-50 px-2.5 py-1 text-[11px] font-semibold text-blush-500">
-            {doneCount}/{checklist.length}
+          <span className="rounded-full bg-blush-50 px-2.5 py-1 text-[11px] font-semibold text-cocoa-800">
+            {counts.done}/{counts.all}
           </span>
         </div>
 
+        <div className="relative mt-4">
+          <Search className="pointer-events-none absolute left-3 top-3 h-5 w-5 text-cocoa-600" />
+          <input
+            type="search"
+            aria-label="Tìm hoạt động trong checklist"
+            placeholder="Tìm hoạt động…"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Escape') setQuery('');
+            }}
+            className="h-11 w-full rounded-2xl border border-cream-200 bg-white px-11 text-cocoa-800 placeholder:text-cocoa-600 outline-none [&::-webkit-search-cancel-button]:hidden"
+          />
+          {query && (
+            <button
+              aria-label="Xóa từ khóa tìm kiếm"
+              onClick={() => setQuery('')}
+              className="absolute right-0.5 top-0.5 grid place-items-center rounded-full text-cocoa-700 hover:bg-blush-50"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          )}
+        </div>
+
+        <div role="group" aria-label="Lọc trạng thái checklist" className="mt-2 flex flex-wrap gap-1">
+          {Object.entries({ all: 'Tất cả', pending: 'Chưa làm', done: 'Đã xong' }).map(([key, label]) => (
+            <button
+              key={key}
+              aria-pressed={status === key}
+              onClick={() => setStatus(key)}
+              className="grow rounded-xl bg-cream-100 px-2 text-xs font-semibold text-cocoa-800 hover:bg-blush-50 aria-pressed:bg-blush-200"
+            >
+              {label} ({counts[key]})
+            </button>
+          ))}
+        </div>
+
         <ul className="mt-4 space-y-2">
-          {checklist.map((item) => (
+          {visibleItems.map((item) => (
             <li
               key={item.id}
               className={`group flex items-center gap-3 rounded-2xl border px-3 py-2.5 transition ${
@@ -209,20 +251,21 @@ export default function CoupleTab({
             >
               <button
                 onClick={() => onToggle(item.id)}
+                disabled={busy}
                 aria-pressed={item.done}
                 aria-label={item.done ? 'Bỏ hoàn thành' : 'Đánh dấu hoàn thành'}
-                className={`grid h-6 w-6 shrink-0 place-items-center rounded-lg border transition ${
+                className={`grid h-10 w-10 shrink-0 place-items-center rounded-lg border transition ${
                   item.done
-                    ? 'border-blush-400 bg-blush-400 text-white'
-                    : 'border-cream-300 bg-white text-transparent hover:border-blush-300'
+                    ? 'border-blush-300 bg-blush-100 text-cocoa-800'
+                    : 'border-cocoa-500 bg-white text-transparent hover:border-blush-300'
                 }`}
               >
                 <Check className="h-3.5 w-3.5" strokeWidth={3} />
               </button>
 
               <span
-                className={`flex-1 text-[13.5px] leading-snug transition ${
-                  item.done ? 'text-cocoa-400 line-through' : 'text-cocoa-700'
+                className={`min-w-0 flex-1 [overflow-wrap:anywhere] text-[13.5px] leading-snug transition ${
+                  item.done ? 'text-cocoa-600 line-through' : 'text-cocoa-700'
                 }`}
               >
                 {item.text}
@@ -230,8 +273,9 @@ export default function CoupleTab({
 
               <button
                 onClick={() => onRemove(item.id)}
+                disabled={busy}
                 aria-label="Xoá hoạt động"
-                className="rounded-lg p-1.5 text-cocoa-300 transition hover:bg-blush-100 hover:text-blush-500"
+                className="grid shrink-0 place-items-center rounded-lg text-cocoa-600 transition hover:bg-blush-100 hover:text-cocoa-800"
               >
                 <Trash2 className="h-3.5 w-3.5" />
               </button>
@@ -239,8 +283,22 @@ export default function CoupleTab({
           ))}
 
           {checklist.length === 0 && (
-            <li className="rounded-2xl border border-dashed border-cream-200 px-4 py-6 text-center text-[13px] text-cocoa-400">
+            <li className="rounded-2xl border border-dashed border-cream-200 px-4 py-6 text-center text-[13px] text-cocoa-600">
               Chưa có hoạt động nào. Thêm một việc nhỏ để bắt đầu nhé.
+            </li>
+          )}
+          {checklist.length > 0 && visibleItems.length === 0 && (
+            <li className="py-4 text-center text-sm text-cocoa-700">
+              <p>Không tìm thấy hoạt động phù hợp.</p>
+              <button
+                className="mt-2 rounded-full bg-blush-100 px-4 font-semibold text-cocoa-800"
+                onClick={() => {
+                  setQuery('');
+                  setStatus('all');
+                }}
+              >
+                Đặt lại bộ lọc
+              </button>
             </li>
           )}
         </ul>
@@ -248,21 +306,23 @@ export default function CoupleTab({
         <form onSubmit={submit} className="mt-3 flex items-center gap-2">
           <input
             value={draft}
+            enterKeyHint="done"
+            aria-label="Hoạt động mới"
             onChange={(event) => setDraft(event.target.value)}
             placeholder="Thêm một việc hai đứa muốn làm…"
-            className="min-w-0 flex-1 rounded-2xl border border-cream-200 bg-white/80 px-3.5 py-2.5 text-[13.5px] text-cocoa-800 placeholder:text-cocoa-300 outline-none transition focus:border-blush-300 focus:ring-4 focus:ring-blush-100"
+            className="min-w-0 flex-1 rounded-2xl border border-cream-200 bg-white/80 px-3.5 py-2.5 text-base text-cocoa-800 placeholder:text-cocoa-600 outline-none"
           />
           <button
             type="submit"
-            disabled={!draft.trim()}
-            className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-blush-400 text-white shadow-card transition hover:bg-blush-500 active:scale-95 disabled:opacity-40"
+            disabled={busy || !draft.trim()}
+            className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-blush-200 text-cocoa-800 shadow-card transition hover:bg-blush-300 active:scale-95 disabled:opacity-40"
             aria-label="Thêm hoạt động"
           >
             <Plus className="h-4 w-4" strokeWidth={2.6} />
           </button>
         </form>
 
-        <p className="mt-3 flex items-center gap-1.5 text-[11px] text-cocoa-400">
+        <p className="mt-3 flex items-center gap-1.5 text-[11px] text-cocoa-600">
           <CheckCircle2 className="h-3.5 w-3.5 text-lilac-300" />
           Mẹo: chọn việc nhỏ, làm thật, rồi mới tick.
         </p>

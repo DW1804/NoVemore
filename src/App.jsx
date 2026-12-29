@@ -200,8 +200,11 @@ function Workspace({ id, onNavigate }) {
       setTab(patch.status === 'partner' ? 'couple' : 'play');
     } else setPair(false);
   };
-  const handleToggleTask = (id) =>
-    run(() => DataService.toggleChecklistItem(checklist.find((i) => i.id === id)), 'Đã cập nhật hoạt động');
+  const handleToggleTask = (id) => {
+    const item = checklist.find((i) => i.id === id);
+    if (!item) return false;
+    return run(() => DataService.toggleChecklistItem(item), 'Đã cập nhật hoạt động');
+  };
   const handleAddTask = (text) => run(() => DataService.addChecklistItem(user.couple.id, text), 'Đã thêm hoạt động');
   const handleRemoveTask = (id) => run(() => DataService.removeChecklistItem(id), 'Đã xoá hoạt động');
   const handleCardDone = useCallback(() => run(() => DataService.activity('card'), 'Đã ghi nhận thẻ bài'), [run]);
@@ -306,6 +309,7 @@ function Workspace({ id, onNavigate }) {
             <div key={tab} className={tab === 'council' ? '' : 'animate-fade-up'}>
               {tab === 'couple' && couple && (
                 <CoupleTab
+                  busy={busy}
                   user={user}
                   checklist={checklist}
                   intimacy={intimacy}
