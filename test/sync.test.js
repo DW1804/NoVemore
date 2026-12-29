@@ -26,6 +26,10 @@ test('coalesce events, leave on profile change and dispose pending refresh', asy
   handlers.couplesUPDATE();
   stop();
   assert.equal(removed, channel);
+  departed = null;
+  handlers.profilesUPDATE({ new: { couple_id: null } });
+  handlers.checklist_itemsINSERT();
+  assert.equal(departed, null);
   window.dispatchEvent(new Event('online'));
   await new Promise(resolve => setTimeout(resolve, 200));
   assert.equal(calls, 1);

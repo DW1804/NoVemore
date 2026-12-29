@@ -50,7 +50,7 @@ export default function CoupleTab({
   const submit = async (event) => {
     event.preventDefault();
     if (!draft.trim()) return;
-    if (!(await onAdd(draft))) return;
+    if (!(await onAdd(draft, event.currentTarget))) return;
     setDraft('');
   };
 

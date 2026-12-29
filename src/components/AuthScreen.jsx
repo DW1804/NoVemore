@@ -9,7 +9,7 @@ const GENERIC_GOOGLE_ERROR =
   'Không thể đăng nhập bằng Google lúc này. Vui lòng thử lại sau.';
 
 export default function AuthScreen({ onNavigate }) {
-  const { signInWithGoogle, signInWithEmail } = useAuth();
+  const { notice, signInWithGoogle, signInWithEmail } = useAuth();
   const openLegal = (event, path) => {
     if (!onNavigate || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
     event.preventDefault();
@@ -72,6 +72,16 @@ export default function AuthScreen({ onNavigate }) {
           </h1>
           <p className="text-gray-500 text-sm mt-1">Không gian số ngọt ngào dành riêng cho hai ta</p>
         </div>
+
+        {notice && (
+          <p role="status" className="mb-4 text-sm text-cocoa-700">
+            {notice === 'storage'
+              ? 'Đã khóa tab này. Không thể lưu khóa trên thiết bị. Hãy đóng các tab và kiểm tra lại phiên.'
+              : notice === 'revoked'
+                ? 'Đã đăng xuất.'
+                : 'Đã khóa dữ liệu trên thiết bị này. Chưa xác nhận thu hồi phiên trên máy chủ.'}
+          </p>
+        )}
 
         {errorMessage && (
           <div role="alert" className="mb-6 p-4 bg-rose-50 border border-rose-200 text-rose-700 rounded-2xl text-sm flex items-center gap-3">

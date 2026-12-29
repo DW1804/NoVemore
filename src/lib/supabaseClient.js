@@ -9,6 +9,10 @@ if (!supabaseUrl || !supabaseAnonKey) {
   );
 }
 
+// Capture only callback presence before the SDK consumes the fragment.
+export const oauthReturn = typeof window !== 'undefined' &&
+  /(?:^#|&)access_token=[^&]+/.test(window.location?.hash || '');
+
 export const supabase = createClient(
   supabaseUrl || 'https://placeholder.supabase.co',
   supabaseAnonKey || 'placeholder-anon-key'

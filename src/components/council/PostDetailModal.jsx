@@ -115,7 +115,7 @@ export default function PostDetailModal({
                 setErrorMsg('');
                 setSubmitting(true);
                 try {
-                  const result = await onSubmitComment(post.id, { content: check.content, anonymous: isAnon });
+                  const result = await onSubmitComment(post.id, { content: check.content, anonymous: isAnon }, e.currentTarget);
                   if (!result || result === false) return;
                   if (typeof result === 'object' && result.ok === false) {
                     setErrorMsg(result.message || 'Không thể gửi bình luận. Vui lòng thử lại.');

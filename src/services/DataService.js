@@ -67,7 +67,65 @@ async function me() {
   if (!data.session) throw Error('Vui lòng đăng nhập lại');
   return data.session.user.id;
 }
+// Separate keys prevent a late login or revocation result from overwriting
+// a newer lock. Settings reset must never remove the logout boundary.
+let memoryLock = null;
+const LOCK = 'novemore.v2.authLock';
+const GRANT = 'novemore.v2.authGrant';
+const REVOKED = 'novemore.v2.authRevoked';
+const INTENT = 'novemore.v2.oauthIntent';
 const DataService = {
+  authBoundary() {
+    return { lock: memoryLock || read(LOCK, null), grant: read(GRANT, null), revoked: read(REVOKED, null) };
+  },
+  lockAccount(epoch) {
+    const saved = writeStored(LOCK, epoch);
+    memoryLock = saved ? null : epoch;
+    drop(GRANT);
+    if (!saved && typeof BroadcastChannel !== 'undefined') {
+      const channel = new BroadcastChannel('novemore-auth-lock');
+      channel.postMessage(epoch);
+      channel.close();
+    }
+    return saved;
+  },
+  grantAccount(epoch, userId) {
+    if (memoryLock || read(LOCK, null) !== epoch) return false;
+    const existing = read(GRANT, null);
+    if (epoch && existing?.epoch === epoch) return existing.userId === userId;
+    return !epoch || writeStored(GRANT, { epoch, userId });
+  },
+  markRevoked(epoch) {
+    if (read(LOCK, null) === epoch) writeStored(REVOKED, epoch);
+  },
+  watchBoundary(callback) {
+    const changed = (e) => {
+      if (!e.key || [LOCK, GRANT, REVOKED].includes(e.key)) callback();
+    };
+    window.addEventListener('storage', changed);
+    const channel = typeof BroadcastChannel === 'undefined'
+      ? null : new BroadcastChannel('novemore-auth-lock');
+    if (channel) channel.onmessage = ({ data }) => {
+      memoryLock = data;
+      callback();
+    };
+    return () => {
+      window.removeEventListener('storage', changed);
+      channel?.close();
+    };
+  },
+  beginOAuth(epoch) {
+    if (epoch) window.sessionStorage.setItem(INTENT, epoch);
+  },
+  takeOAuthIntent() {
+    try {
+      const epoch = window.sessionStorage.getItem(INTENT);
+      window.sessionStorage.removeItem(INTENT);
+      return epoch;
+    } catch {
+      return null;
+    }
+  },
   watchCouple(id, coupleId, refresh, leave) {
     return watchCouple(supabase, id, coupleId, refresh, leave);
   },

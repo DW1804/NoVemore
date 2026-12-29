@@ -54,13 +54,16 @@ export default function CreatePostModal({ isOpen, onClose, onSubmit }) {
             setErrorMsg('');
             setSubmitting(true);
             try {
-              const result = await onSubmit({
-                group,
-                tags,
-                title: check.title,
-                content: check.content,
-                anonymous: isAnon,
-              });
+              const result = await onSubmit(
+                {
+                  group,
+                  tags,
+                  title: check.title,
+                  content: check.content,
+                  anonymous: isAnon,
+                },
+                e.currentTarget,
+              );
               if (!result || result === false) return;
               if (typeof result === 'object' && result.ok === false) {
                 setErrorMsg(result.message || 'Không thể đăng bài. Vui lòng thử lại.');

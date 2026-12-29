@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Sparkles, MessageSquarePlus, Tag } from 'lucide-react';
 import DataService from '../services/DataService.js';
 import { parseCouncilError } from '../lib/councilValidation.js';
+import { formKeyFor, noteSaveEnd, noteSaveStart } from '../lib/draftGuard.js';
 import { COUNCIL_GROUPS, COUNCIL_TAGS } from '../data/councilMockData.js';
 import PostCard from './council/PostCard.jsx';
 import CreatePostModal from './council/CreatePostModal.jsx';
@@ -20,15 +21,22 @@ export default function CouncilTab({ onIntimacyChange }) {
 
   const [busy, setBusy] = useState(false);
   const lock = React.useRef(false);
-  async function refresh(action, message) {
+  async function refresh(action, message, opts) {
     if (lock.current) return { ok: false, message: 'Đang xử lý, vui lòng chờ.', retryAfterSec: 0 };
     lock.current = true;
     setBusy(true);
     let saved = false;
     try {
       if (action) {
-        await action();
-        saved = true;
+        const save = noteSaveStart();
+        try {
+          await action();
+          saved = true;
+        } finally {
+          // opts.saveKeys scopes the ACK to the submitted form's key;
+          // votes/refresh pass nothing -> [] -> no dirty flag is cleared.
+          noteSaveEnd(save.token, saved, opts?.saveKeys ?? []);
+        }
         if (message) onIntimacyChange();
       }
       const rows = await DataService.getCouncilPosts();
@@ -63,8 +71,16 @@ export default function CouncilTab({ onIntimacyChange }) {
     const t = setTimeout(() => setToastMessage(null), 3500);
     return () => clearTimeout(t);
   }, [toastMessage]);
-  const handleCreatePost = (data) => refresh(() => DataService.createCouncilPost(data), 'Đã đăng bài!');
-  const handleAddComment = (id, data) => refresh(() => DataService.addCouncilComment(id, data), 'Đã gửi bình luận!');
+  // The council modals hand back their submitted <form> element; the ACK
+  // then clears exactly that form's draft flag — votes clear nothing.
+  const handleCreatePost = (data, form) =>
+    refresh(() => DataService.createCouncilPost(data), 'Đã đăng bài!', {
+      saveKeys: form ? [formKeyFor(form)] : [],
+    });
+  const handleAddComment = (id, data, form) =>
+    refresh(() => DataService.addCouncilComment(id, data), 'Đã gửi bình luận!', {
+      saveKeys: form ? [formKeyFor(form)] : [],
+    });
   const handleLikePost = (id) => refresh(() => DataService.vote(id, interactions.likedPostIds.includes(id)));
   const handleToggleHelpful = (_, id) =>
     refresh(() => DataService.vote(id, interactions.helpfulCommentIds.includes(id), true));
