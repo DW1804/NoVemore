@@ -1,7 +1,7 @@
 # SPEC — NoVemore
 
 - **Repo:** `DW1804/NoVemore` (`D:/NoVemore`)
-- **Mốc `main` hiện hành:** `600dbfbef4198e60a309f6c185c79451ae96e0f2` (PR #13 đã merge có điều kiện, gồm disclosure #14 tại `35f4d322`). Phase 6 đã merge và rollout Production các PR #9, #10, #11, #12.
+- **Mốc `main` hiện hành:** `88b4c284405263b0a128b6e94bea1a290638719b` (PR #15 PWA-A đã merge sau PR #13 đã merge có điều kiện, gồm disclosure #14 tại `35f4d322`). Phase 6 đã merge và rollout Production các PR #9, #10, #11, #12.
 - **Cập nhật lần cuối:** `2026-12-27`
 - **Trạng thái Phase 5:** `GO WITH CONDITIONS` (`8 PASS`, `0 FAIL`, `2 CHƯA TEST` — giữ nguyên nguyên trạng, **không** kế thừa ngoại lệ sang Phase 7)
 - **Trạng thái Phase 6:** `GO` — hoàn tất merge và rollout Production
@@ -61,7 +61,8 @@
 | Hạng mục | Trọng tâm | Thay đổi DB / Hạ tầng | Trạng thái |
 | :--- | :--- | :--- | :--- |
 | **PR 7.1 — Server-side AI Tarot** | Đưa AI Tarot về Supabase Edge Function (`tarot-reading`), bảo vệ API key, quota 3 lượt/ngày nguyên tử, hoàn lượt khi lỗi, gỡ BYOK client, fallback Offline Demo | Bảng `tarot_daily_usage` + 2 RPC + Edge Function `tarot-reading` + Secrets | **#13 đã merge có điều kiện tại 600dbfbe, chưa duyệt Production** |
-| **PR 7.2 — PWA-A** | Cài đặt và đăng nhập khi có mạng (mục 5) | Tệp tĩnh, không đổi DB | CHƯA TEST |
+| **PR 7.2 — PWA-A** | Cài đặt và đăng nhập khi có mạng (mục 5) | Tệp tĩnh, không đổi DB | #15 đã merge, xem checklist mục 7 |
+| **Phase 7.2 — PWA-B** | Service worker và cập nhật an toàn (mục 6) | Không đổi DB | CHƯA TEST |
 | **Backlog Tarot** | Ghi chú ngắn trong lịch sử Tarot *(nếu phản hồi Closed Beta xác nhận cần làm)* | Cột ghi chú nullable trên `tarot_sessions` | Sau PR 7.1 |
 | **PR 7.3+ — Mở rộng** | Thông báo / Game 2 người Realtime / Watch Party YouTube (cuối cùng do rủi ro autoplay iOS Safari) | Tùy hạng mục | Chưa mở |
 
@@ -194,7 +195,7 @@ Khi trang hiển thị, client gom tín hiệu trong 150 ms. `App.jsx` thay dữ
 - Giữ `council_feed` không trả author_id, cả bài và bình luận ẩn danh với người đọc. Authenticated không SELECT trực tiếp bảng gốc hay bảng rate limit. Không đổi Phase 1–5, Auth Hook PR 6.1, localStorage ngoài DataService, hoặc dữ liệu dự án.
 - UP `supabase/phase6_2_council_antispam.sql` idempotent; DOWN `supabase/phase6_2_council_antispam_down.sql` đối xứng, thứ tự DB trước → App sau. Trước merge: toàn bộ gate PR 6.2 trong RELEASE_CHECKLIST phải PASS trên cùng SHA đúng Preview/Staging; không dùng ngoại lệ Phase 5. Production chỉ chạy tay UP sau merge và duyệt riêng.
 
-## 5. Phase 7.2 — PWA-A khi có mạng
+## 5. Phase 7.2 — PWA-A khi có mạng (lịch sử trước merge #15)
 
 Mốc đối chiếu ngày 27/12/2026 là main `600dbfbe` (#13 đã merge có điều kiện), đã gồm disclosure #14 (`35f4d322`). Các ghi chú Draft/HOLD và kết quả ở mục 4 của SPEC và mục 6 của checklist ghi nhận từng đợt trước. Giữ nguyên các ca **CHƯA TEST**. AI Production vẫn **HOLD**, chưa được duyệt.
 
@@ -210,3 +211,37 @@ Mốc đối chiếu ngày 27/12/2026 là main `600dbfbe` (#13 đã merge có đ
 - UI gọi qua `src/services` và `DataService`. Giữ RLS, quyền theo người dùng/cặp đôi và khóa `novemore.v2.*` hiện có (gồm `novemore.v2.settings`). Không thêm kho phiên hoặc bản sao dữ liệu riêng.
 - Giữ `snapshot` và `watchCouple` cho Realtime, luồng `requestTarot`, disclosure, hạn mức, lịch sử và quy tắc cộng điểm. Mở lại ứng dụng không được tự rút bài, trừ lượt hay cộng điểm.
 - Loại PWA-B khỏi đợt này. Không đăng ký service worker (SW), cache ngoại tuyến, đồng bộ nền hoặc push. Offline Demo của Tarot không bảo đảm ứng dụng mở được khi mất mạng.
+
+## 6. Phase 7.2 — PWA-B trên nền #15
+
+PR #15 đã bổ sung manifest, biểu tượng và thẻ meta standalone tại mốc main ở đầu tài liệu. Ngoại lệ về thông tin thiết bị chỉ áp dụng cho #15. Các yêu cầu dưới đây **CHƯA TEST** và phải nghiệm thu riêng theo checklist mục 8. AI Production vẫn **HOLD**.
+
+### 6.1. Phạm vi bộ nhớ đệm
+
+- Chỉ xử lý GET cùng origin thuộc danh sách cho phép. Với `/index.html` và điều hướng công khai như `/`, `/privacy`, `/terms`, dùng **Network First**. Chỉ dự phòng khi mất kết nối bằng trang HTML ẩn danh cố định đã xác minh. Không lưu phản hồi điều hướng theo URL người dùng, không che lỗi xác thực hoặc lỗi máy chủ. Nếu chưa có bản an toàn, báo không thể mở ngoại tuyến.
+- **Cache First** chỉ dành cho danh sách cố định tài nguyên công khai có hash nội dung trong tên tệp của bản build. Không suy ra tính công khai từ phần mở rộng. Manifest, icon không hash và mã SW không thuộc nhóm này.
+- Kiểm tra trước khi tra cache và trước khi ghi. Bỏ qua yêu cầu khác origin, phương thức khác GET, URL có query nhạy cảm hoặc không xác định, Authorization, JWT, OAuth/callback, Supabase (Auth, REST, Storage, Realtime, Edge), Gemini, Tarot và mọi dữ liệu cá nhân. Không ghi phản hồi riêng tư, chứa token, `private`, `no-store`, chuyển hướng, opaque, khác 200 hoặc sai MIME. Không lưu bản sao hay ghi log nội dung nhạy cảm. Vì SW không thấy fragment, ứng dụng phải xử lý callback có hash trước khi hiển thị dữ liệu và không phát lại callback khi ngoại tuyến.
+
+Áp dụng cùng quy tắc khi cài SW, tải theo yêu cầu và đọc lại. Đối chiếu URL đã chuẩn hóa với danh sách chính xác của bản build trước khi tải hoặc tra cache. Không dùng tiền tố thư mục hay tự lấy liên kết từ HTML trả về. Tải tài nguyên công khai không kèm thông tin xác thực. Kiểm tra lại phản hồi trước khi dùng, kể cả khi đã lưu. Trang dự phòng là HTML ẩn danh độc lập, không khởi chạy ứng dụng, đọc phiên hoặc phụ thuộc JS/CSS tải từ mạng.
+
+Sinh danh sách cho phép từ đầu ra của trình đóng gói. Chỉ nhận tài nguyên công khai có hash và ngoại lệ duy nhất `/offline.html` dành cho dự phòng. Không lưu `/` hoặc `/index.html` làm phương án thay thế. Dùng `credentials: 'omit'` cho cả tải trước và tải tài nguyên công khai khi trượt cache. Khi ghi và đọc, yêu cầu URL phản hồi khớp chính xác URL dự kiến cùng origin, đúng MIME, trạng thái 200, không chuyển hướng và không có chỉ thị `private` hoặc `no-store` bất kể hoa thường. Bỏ qua bản lưu sai, không trả về ứng dụng khi thiếu trang ngoại tuyến hợp lệ.
+
+### 6.2. Phiên, mất mạng và kết nối lại
+
+Trang dự phòng chỉ báo trạng thái mất mạng và cho thử lại. Không hiện hồ sơ, cặp đôi, bài Tarot hay dữ liệu phiên trước. Khi đăng xuất kể cả lúc mất mạng, khóa giao diện riêng tư ở mọi tab, ngừng đăng ký phiên cũ và bỏ qua phản hồi đến muộn. Không tự khôi phục tài khoản cũ khi có mạng. Chỉ mở dữ liệu sau khi xác minh lại đúng người và cặp. Giữ AuthContext, DataService, `novemore.v2.*`, RLS và Realtime qua `snapshot` và `watchCouple`.
+
+Không báo đã lưu khi chưa có xác nhận, không xếp hàng ghi nền. Nếu mất kết nối giữa lúc lưu, báo chưa rõ kết quả và đối chiếu trạng thái máy chủ trước khi cho thử lại. Không tự gửi lại, rút Tarot, trừ lượt, ghi lịch sử, cộng điểm hay tạo đăng ký Realtime trùng.
+
+### 6.3. Cập nhật và quay lui
+
+Trên cùng origin, cài V2 vào cache riêng theo phiên bản. Nếu cài lỗi, giữ V1 hoạt động. Để V2 chờ khi còn tab V1, kể cả standalone. Báo có bản mới và hướng dẫn hoàn tất chỉnh sửa hoặc lưu rồi đóng mọi cửa sổ cũ trước khi mở lại. Không ép kích hoạt, giành quyền điều khiển hoặc tự tải lại khi đang sửa hay lưu. Chỉ dọn cache cũ thuộc đúng ứng dụng sau khi không còn máy khách cần dùng.
+
+- Giữ trạng thái bản nháp sau khi rời ô nhập, chuyển tab hoặc đưa ứng dụng xuống nền. Chỉ coi bản nháp đã xử lý khi người dùng chủ động bỏ hoặc máy chủ xác nhận lưu. Lỗi, mất phản hồi và hết thời gian chờ không đồng nghĩa đã lưu.
+- Một tab đồng ý cập nhật không đại diện cho các cửa sổ khác. Tab nền, bị treo hoặc không phản hồi vẫn có thể đang sửa hoặc lưu. Chỉ thông báo và chờ đóng hết máy khách V1, không gọi `skipWaiting()`, `clients.claim()` hay tải lại để vượt qua bước chờ.
+- Mỗi bản build có tên cache riêng. Đợi ghi xong và xác minh đủ tài nguyên bắt buộc trước khi cài thành công. Nếu thiếu, giữ nguyên SW và cache V1. Khi nâng cấp hoặc quay lui, đối chiếu tên cache với danh sách bản build do SW quản lý. Không xóa theo tiền tố hoặc suy ra phiên bản còn dùng từ thứ tự tên cache.
+
+Mỗi lần build phải tạo ID cache khác nhau dù cùng SHA. Nếu dấu giữ chỗ cho ID hoặc danh sách tài nguyên thiếu, sai, lặp ngoài dự kiến hoặc còn sót trong SW xuất ra, build phải thất bại. Kiểm tra tên cache thực sự được mở thay vì chỉ so chuỗi trong tệp. Cài đặt lỗi chỉ được dọn phần riêng của bản mới, không ghi đè hoặc xóa tài nguyên của bản đang chạy.
+
+`draftGuard` theo dõi từng biểu mẫu và phiên bản nội dung. Mỗi lần sửa tăng phiên bản. Gắn lần lưu với đúng biểu mẫu và phiên bản lúc gửi. Xác nhận cũ không xóa cảnh báo cho nội dung mới hay biểu mẫu khác. Khi trang được giữ trong bộ nhớ quay lại của trình duyệt (BFCache), không coi `pagehide` có `persisted` là đóng tab. Đồng bộ lại khi `pageshow`. Nếu không có BroadcastChannel hoặc chưa nhận phản hồi, không khẳng định các tab khác đã lưu xong.
+
+Khi quay lui, khôi phục bản ổn định và phục vụ SW sửa lỗi tại chính URL và scope đã đăng ký. Nếu cần ngừng SW, dùng bản thay thế chỉ chuyển tiếp ra mạng, dọn đúng cache thuộc ứng dụng rồi hủy đăng ký của chính nó. Giữ đường dẫn SW cho máy quay lại muộn. Xác minh lại sau khi đóng và mở mọi tab. Không xóa toàn bộ dữ liệu origin, phiên hoặc dữ liệu người dùng.
