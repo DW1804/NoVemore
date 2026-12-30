@@ -70,7 +70,7 @@ export default function TarotHistory({ revision, onDelete }) {
                 const entry = Number.isInteger(cardId) ? TAROT_BY_ID[cardId] : null;
                 const name = card?.name || entry?.name || 'Lá bài';
                 return (
-                  <li key={i} className="flex items-center gap-3 py-1">
+                  <li key={i} className="flex items-center gap-3 py-2">
                     <TarotCardArt
                       cardId={cardId}
                       name={name}
@@ -78,9 +78,20 @@ export default function TarotHistory({ revision, onDelete }) {
                       roman={entry?.roman}
                       emoji={entry?.emoji}
                       reversed={card?.reversed}
-                      className="w-8 shrink-0 text-xl"
+                      className="w-14 shrink-0 text-2xl"
                     />
-                    <span>{i + 1}. {name} · {card?.reversed ? 'Ngược' : 'Xuôi'}</span>
+                    <span className="flex min-w-0 items-center gap-1.5">
+                      <span className="min-w-0 font-semibold">
+                        {i + 1}. {name}
+                      </span>
+                      <span
+                        className={`shrink-0 rounded-full px-1.5 py-0.5 text-[9px] font-bold tracking-wide text-cocoa-800 ${
+                          card?.reversed ? 'bg-lilac-200' : 'bg-blush-200'
+                        }`}
+                      >
+                        {card?.reversed ? 'Ngược' : 'Xuôi'}
+                      </span>
+                    </span>
                   </li>
                 );
               })}
