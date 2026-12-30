@@ -1,3 +1,5 @@
+import TarotCardArt from './TarotCardArt';
+import { TAROT_BY_ID } from '../data/tarot';
 import { useEffect, useRef, useState } from 'react';
 import DataService from '../services/DataService';
 
@@ -47,10 +49,10 @@ export default function TarotHistory({ revision, onDelete }) {
             select(row);
             dialog.current.showModal();
           }}>
-            <span className="text-xs text-cocoa-500">{dateLabel(row.created_at)} · {row.spread_type === 'single' ? 1 : 3} lá</span>
+            <span className="text-xs text-cocoa-700">{dateLabel(row.created_at)} · {row.spread_type === 'single' ? 1 : 3} lá</span>
             <span className="block truncate font-semibold">{row.question || 'Không có câu hỏi'}</span>
           </button>
-          <button disabled={deleting} className="p-3 text-blush-600 disabled:opacity-40" onClick={() => remove(row.id)}>Xóa</button>
+          <button disabled={deleting} className="p-3 text-cocoa-700 disabled:cursor-wait" onClick={() => remove(row.id)}>Xóa</button>
         </div>
       ))}
       <dialog ref={dialog} onClose={() => select(null)}
@@ -63,9 +65,25 @@ export default function TarotHistory({ revision, onDelete }) {
             </div>
             <h3 className="text-lg font-bold">{selected.question || 'Không có câu hỏi'}</h3>
             <ol className="rounded-2xl bg-blush-50 p-3">
-              {Array.isArray(selected.cards_json) && selected.cards_json.map((card, i) => (
-                <li key={i}>{i + 1}. {card?.name || 'Lá bài'} · {card?.reversed ? 'Ngược' : 'Xuôi'}</li>
-              ))}
+              {Array.isArray(selected.cards_json) && selected.cards_json.map((card, i) => {
+                const cardId = card?.cardId ?? card?.card_id;
+                const entry = Number.isInteger(cardId) ? TAROT_BY_ID[cardId] : null;
+                const name = card?.name || entry?.name || 'Lá bài';
+                return (
+                  <li key={i} className="flex items-center gap-3 py-1">
+                    <TarotCardArt
+                      cardId={cardId}
+                      name={name}
+                      arcana={entry?.arcana}
+                      roman={entry?.roman}
+                      emoji={entry?.emoji}
+                      reversed={card?.reversed}
+                      className="w-8 shrink-0 text-xl"
+                    />
+                    <span>{i + 1}. {name} · {card?.reversed ? 'Ngược' : 'Xuôi'}</span>
+                  </li>
+                );
+              })}
             </ol>
             <p className="whitespace-pre-wrap leading-relaxed">{selected.reading_text}</p>
           </div>
