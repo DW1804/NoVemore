@@ -44,7 +44,7 @@ function RichText({ text }) {
               }
               if (chunk.startsWith('*') && chunk.endsWith('*')) {
                 return (
-                  <i key={index} className="text-cocoa-400">
+                  <i key={index} className="text-cocoa-700">
                     {chunk.slice(1, -1)}
                   </i>
                 );
@@ -64,7 +64,7 @@ function CardFace({ item, position, revealed, index }) {
   return (
     <div className="flex flex-col items-center gap-2">
       {positionLabel && (
-        <span className="rounded-full bg-white/80 px-2.5 py-1 text-[10.5px] font-bold uppercase tracking-wide text-cocoa-500 shadow-card ring-1 ring-white">
+        <span className="rounded-full bg-white/80 px-2.5 py-1 text-[10.5px] font-bold uppercase tracking-wide text-cocoa-700 shadow-card ring-1 ring-white">
           {positionLabel}
         </span>
       )}
@@ -77,10 +77,10 @@ function CardFace({ item, position, revealed, index }) {
           {/* front */}
           <div className="absolute inset-0 overflow-hidden rounded-2xl border border-white bg-gradient-to-br from-white via-blush-50 to-lilac-100 p-3 shadow-soft [backface-visibility:hidden]">
             <div className="flex h-full flex-col">
-              <div className="flex items-center justify-between gap-1">
+              <div className="flex items-center justify-between gap-0.5 sm:gap-1">
                 <span className="font-display text-[10px] font-bold tracking-normal text-cocoa-800 sm:tracking-widest">{card.roman}</span>
                 <span
-                  className={`rounded-full px-0.5 py-0.5 text-[8.5px] font-bold uppercase text-cocoa-800 sm:px-1.5 sm:tracking-wide ${
+                  className={`rounded-full px-1.5 py-0.5 text-[9px] font-bold tracking-wide text-cocoa-800 sm:uppercase ${
                     item.reversed ? 'bg-lilac-200' : 'bg-blush-200'
                   }`}
                 >
@@ -88,7 +88,7 @@ function CardFace({ item, position, revealed, index }) {
                 </span>
               </div>
 
-              <div className="flex min-h-0 flex-1 items-center justify-center py-0.5 sm:py-1">
+              <div className="flex min-h-0 flex-1 items-center justify-center sm:py-1">
                 <TarotCardArt
                   cardId={card.id}
                   name={card.name}
@@ -100,12 +100,12 @@ function CardFace({ item, position, revealed, index }) {
                 />
               </div>
 
-              <div className="border-t border-white/80 pt-1.5 sm:pt-2">
+              <div className="border-t border-white/80 pt-0.5 sm:pt-2">
                 <p className="font-display text-[11px] font-bold leading-tight text-cocoa-800 sm:text-[13px]">
                   {card.name}
                 </p>
-                <p className="mt-0.5 hidden truncate text-[9.5px] italic text-cocoa-400 sm:block">{card.arcana}</p>
-                <p className="mt-1 hidden text-[9px] leading-snug text-cocoa-500 sm:block">
+                <p className="mt-0.5 hidden truncate text-[9.5px] italic text-cocoa-700 sm:block">{card.arcana}</p>
+                <p className="mt-1 hidden text-[9px] leading-snug text-cocoa-700 sm:block">
                   {(item.reversed ? card.reversed : card.upright).slice(0, 2).join(' · ')}
                 </p>
               </div>
@@ -113,10 +113,10 @@ function CardFace({ item, position, revealed, index }) {
           </div>
 
           {/* back */}
-          <div className="absolute inset-0 overflow-hidden rounded-2xl bg-gradient-to-br from-lilac-300 via-lilac-400 to-blush-400 p-2 shadow-soft [backface-visibility:hidden] [transform:rotateY(180deg)]">
+          <div className="absolute inset-0 overflow-hidden rounded-2xl bg-gradient-to-br from-lilac-100 via-lilac-200 to-blush-200 p-2 shadow-soft [backface-visibility:hidden] [transform:rotateY(180deg)]">
             <div className="flex h-full flex-col items-center justify-center rounded-xl border border-white/50 border-dashed">
-              <Moon className="h-6 w-6 text-white/90" />
-              <p className="mt-1.5 font-display text-[9px] font-bold uppercase tracking-[0.2em] text-white/90">
+              <Moon className="h-6 w-6 text-cocoa-800" />
+              <p className="mt-1.5 font-display text-[9px] font-bold uppercase tracking-[0.2em] text-cocoa-800">
                 NoVemore
               </p>
             </div>
@@ -198,6 +198,17 @@ export default function TarotTab({ user, onDelete, onSession, onBack }) {
     busy.current = true;
     setSaving(true);
     setDrawn(cards);
+    const startReading = () => {
+      setStep('result');
+      runReading({ question: trimmed, cards }, spread);
+    };
+
+    if (globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      setRevealed(cards.length);
+      startReading();
+      return;
+    }
+
     setRevealed(0);
     setStep('draw');
     setReading({ loading: false, text: '', source: null, note: null });
@@ -207,12 +218,7 @@ export default function TarotTab({ user, onDelete, onSession, onBack }) {
     });
 
     const revealTime = 420 + (cards.length - 1) * 620 + 700;
-    timers.current.push(
-      setTimeout(() => {
-        setStep('result');
-        runReading({ question: trimmed, cards }, spread);
-      }, revealTime),
-    );
+    timers.current.push(setTimeout(startReading, revealTime));
   };
 
   const again = () => {
@@ -226,12 +232,14 @@ export default function TarotTab({ user, onDelete, onSession, onBack }) {
 
   return (
     <div className="motion-reduce:[&_*]:animate-none motion-reduce:[&_*]:transition-none motion-reduce:[&_*]:duration-0 motion-reduce:[&_*]:!delay-0 [&_:focus-visible]:outline [&_:focus-visible]:outline-2 [&_:focus-visible]:outline-offset-2 [&_:focus-visible]:outline-cocoa-800">
-      <PageHeader
-        eyebrow="Phase 2 · Tarot"
-        title="Bói Tarot tình yêu"
-        desc="Hỏi một điều bạn đang phân vân, rút bài, rồi đọc phần luận giải."
-        onBack={onBack}
-      />
+      <div className="[&_p]:text-cocoa-700 [&_button]:text-cocoa-700">
+        <PageHeader
+          eyebrow="Phase 2 · Tarot"
+          title="Bói Tarot tình yêu"
+          desc="Hỏi một điều bạn đang phân vân, rút bài, rồi đọc phần luận giải."
+          onBack={onBack}
+        />
+      </div>
 
       <TarotHistory revision={revision} onDelete={onDelete} />
 
@@ -241,8 +249,8 @@ export default function TarotTab({ user, onDelete, onSession, onBack }) {
             onSubmit={draw}
             className="rounded-4xl border border-white/70 bg-white/80 p-5 shadow-card backdrop-blur sm:p-6"
           >
-            <label className="mb-2 flex items-center gap-1.5 text-[11.5px] font-bold uppercase tracking-wide text-cocoa-400">
-              <Wand2 className="h-3.5 w-3.5 text-blush-400" /> Câu hỏi của bạn
+            <label className="mb-2 flex items-center gap-1.5 text-[11.5px] font-bold uppercase tracking-wide text-cocoa-700">
+              <Wand2 className="h-3.5 w-3.5 text-cocoa-700" /> Câu hỏi của bạn
             </label>
             {error && <p role="alert">{error}</p>}
             <textarea
@@ -250,7 +258,7 @@ export default function TarotTab({ user, onDelete, onSession, onBack }) {
               onChange={(event) => setQuestion(event.target.value)}
               rows={3}
               placeholder="Ví dụ: Người ấy đang cảm thấy thế nào về mình?"
-              className="w-full resize-none rounded-2xl border border-cream-200 bg-white/90 px-4 py-3 text-[14px] leading-relaxed text-cocoa-800 placeholder:text-cocoa-300 outline-none transition focus:border-blush-300 focus:ring-4 focus:ring-blush-100"
+              className="w-full resize-none rounded-2xl border border-cream-200 bg-white/90 px-4 py-3 text-[14px] leading-relaxed text-cocoa-800 placeholder:text-cocoa-700 outline-none transition focus:border-blush-300 focus:ring-4 focus:ring-blush-100"
             />
 
             <div className="mt-3 flex flex-wrap gap-1.5">
@@ -259,7 +267,7 @@ export default function TarotTab({ user, onDelete, onSession, onBack }) {
                   key={item}
                   type="button"
                   onClick={() => setQuestion(item)}
-                  className="rounded-full border border-cream-200 bg-white/70 px-3 py-1.5 text-[11.5px] font-medium text-cocoa-500 transition hover:border-blush-200 hover:bg-blush-50 hover:text-blush-600"
+                  className="rounded-full border border-cream-200 bg-white/70 px-3 py-1.5 text-[11.5px] font-medium text-cocoa-700 transition hover:border-blush-200 hover:bg-blush-50 hover:text-cocoa-800"
                 >
                   {item}
                 </button>
@@ -267,7 +275,7 @@ export default function TarotTab({ user, onDelete, onSession, onBack }) {
             </div>
 
             <div className="mt-5 rounded-2xl bg-cream-100/90 p-3">
-              <p className="mb-2 px-1 text-[11px] font-bold uppercase tracking-wide text-cocoa-400">Cách trải bài</p>
+              <p className="mb-2 px-1 text-[11px] font-bold uppercase tracking-wide text-cocoa-700">Cách trải bài</p>
               <div className="grid gap-2 sm:grid-cols-2">
                 {[
                   { value: 1, title: 'Một lá', desc: 'Trả lời nhanh cho câu hỏi hôm nay' },
@@ -288,14 +296,14 @@ export default function TarotTab({ user, onDelete, onSession, onBack }) {
                     >
                       <span
                         className={`grid h-8 w-8 shrink-0 place-items-center rounded-xl text-[13px] font-bold ${
-                          active ? 'bg-blush-400 text-white' : 'bg-cream-200 text-cocoa-500'
+                          active ? 'bg-blush-200 text-cocoa-800' : 'bg-cream-200 text-cocoa-700'
                         }`}
                       >
                         {option.value}
                       </span>
                       <span>
                         <span className="block text-[12.5px] font-bold text-cocoa-800">{option.title}</span>
-                        <span className="block text-[10.5px] text-cocoa-400">{option.desc}</span>
+                        <span className="block text-[10.5px] text-cocoa-700">{option.desc}</span>
                       </span>
                     </button>
                   );
@@ -304,7 +312,7 @@ export default function TarotTab({ user, onDelete, onSession, onBack }) {
             </div>
 
             <div className="mt-4 flex items-start gap-2.5 rounded-2xl border border-lilac-100 bg-lilac-50/70 px-3.5 py-3">
-              <Info className="mt-0.5 h-4 w-4 shrink-0 text-lilac-400" />
+              <Info className="mt-0.5 h-4 w-4 shrink-0 text-cocoa-700" />
               <div className="min-w-0 space-y-2 text-[13px] leading-relaxed text-cocoa-700">
                 {tarotNotice.banner.map(text => <p key={text}>{text}</p>)}
                 <p>Luận giải chỉ để tham khảo và giải trí, không thay thế tư vấn chuyên môn.</p>
@@ -317,7 +325,7 @@ export default function TarotTab({ user, onDelete, onSession, onBack }) {
             <button
               type="submit"
               disabled={saving || !question.trim()}
-              className="mt-4 flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-lilac-400 to-blush-400 px-5 py-3.5 text-sm font-semibold text-white shadow-soft transition hover:brightness-105 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-45"
+              className="mt-4 flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-lilac-200 to-blush-200 px-5 py-3.5 text-sm font-semibold text-cocoa-800 shadow-soft transition hover:from-lilac-100 hover:to-blush-100 active:scale-[0.99] disabled:cursor-not-allowed disabled:bg-none disabled:bg-cream-200"
             >
               <Shuffle className="h-4 w-4" /> Xáo bài và rút {spread === 1 ? '1 lá' : '3 lá'}
             </button>
@@ -328,7 +336,7 @@ export default function TarotTab({ user, onDelete, onSession, onBack }) {
       {step !== 'ask' && (
         <div className="animate-fade-up space-y-4">
           <div className="rounded-4xl border border-white/70 bg-gradient-to-br from-lilac-100 via-white to-blush-100 p-5 shadow-soft sm:p-6">
-            <p className="text-[11px] font-bold uppercase tracking-wide text-cocoa-400">Câu hỏi đã hỏi</p>
+            <p className="text-[11px] font-bold uppercase tracking-wide text-cocoa-700">Câu hỏi đã hỏi</p>
             <p className="mt-1 font-display text-[15px] font-semibold leading-snug text-cocoa-800">
               “{question.trim()}”
             </p>
@@ -346,7 +354,7 @@ export default function TarotTab({ user, onDelete, onSession, onBack }) {
             </div>
 
             {step === 'draw' && (
-              <p className="mt-4 flex items-center justify-center gap-2 text-[11.5px] font-medium text-cocoa-400">
+              <p className="mt-4 flex items-center justify-center gap-2 text-[11.5px] font-medium text-cocoa-700">
                 <Loader2 className="h-3.5 w-3.5 animate-spin" /> Đang lật bài…
               </p>
             )}
@@ -359,7 +367,7 @@ export default function TarotTab({ user, onDelete, onSession, onBack }) {
                   <h2 className="font-display text-base font-bold text-cocoa-800">Luận giải</h2>
                   <span
                     className={`flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10.5px] font-bold uppercase tracking-wide ${
-                      reading.source === 'ai' ? 'bg-blush-50 text-blush-500' : 'bg-lilac-50 text-lilac-500'
+                      reading.source === 'ai' ? 'bg-blush-50 text-cocoa-700' : 'bg-lilac-50 text-cocoa-700'
                     }`}
                   >
                     {reading.source === 'ai' ? <Sparkles className="h-3 w-3" /> : <Bot className="h-3 w-3" />}
@@ -376,7 +384,7 @@ export default function TarotTab({ user, onDelete, onSession, onBack }) {
                         style={{ width: `${width}%` }}
                       />
                     ))}
-                    <p className="pt-1 text-[11.5px] text-cocoa-400">
+                    <p className="pt-1 text-[11.5px] text-cocoa-700">
                       Đang luận giải bộ bài của bạn…
                     </p>
                   </div>
@@ -385,7 +393,7 @@ export default function TarotTab({ user, onDelete, onSession, onBack }) {
                 )}
 
                 {reading.note && (
-                  <p className="mt-3 rounded-2xl bg-cream-100 px-3.5 py-2.5 text-[11.5px] leading-relaxed text-cocoa-500">
+                  <p className="mt-3 rounded-2xl bg-cream-100 px-3.5 py-2.5 text-[11.5px] leading-relaxed text-cocoa-700">
                     {reading.note}
                   </p>
                 )}
@@ -395,21 +403,21 @@ export default function TarotTab({ user, onDelete, onSession, onBack }) {
                 <button
                   disabled={saving}
                   onClick={again}
-                  className="flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-lilac-400 to-blush-400 px-5 py-3.5 text-sm font-semibold text-white shadow-soft transition hover:brightness-105 active:scale-[0.99]"
+                  className="flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-lilac-200 to-blush-200 px-5 py-3.5 text-sm font-semibold text-cocoa-800 shadow-soft transition hover:from-lilac-100 hover:to-blush-100 active:scale-[0.99]"
                 >
                   <RefreshCw className="h-4 w-4" /> Hỏi câu khác
                 </button>
                 <button
                   disabled={saving}
                   onClick={() => draw()}
-                  className="flex items-center justify-center gap-2 rounded-2xl border border-lilac-200 bg-white px-5 py-3.5 text-sm font-semibold text-lilac-500 shadow-card transition hover:bg-lilac-50 active:scale-[0.99]"
+                  className="flex items-center justify-center gap-2 rounded-2xl border border-lilac-200 bg-white px-5 py-3.5 text-sm font-semibold text-cocoa-700 shadow-card transition hover:bg-lilac-50 active:scale-[0.99]"
                 >
                   <Shuffle className="h-4 w-4" /> Rút lại cùng câu hỏi
                 </button>
               </div>
 
-              <div className="flex items-start gap-2 rounded-2xl bg-white/60 px-4 py-3 text-[11px] leading-relaxed text-cocoa-400 ring-1 ring-white">
-                <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-lilac-300" />
+              <div className="flex items-start gap-2 rounded-2xl bg-white/60 px-4 py-3 text-[11px] leading-relaxed text-cocoa-700 ring-1 ring-white">
+                <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-cocoa-700" />
                 Bộ bài chỉ gợi mở, không phán xét và không thay thế quyết định của bạn. Lá bài ngẫu nhiên — điều còn lại
                 là cách bạn đọc nó.
               </div>

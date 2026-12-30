@@ -49,10 +49,10 @@ export default function TarotHistory({ revision, onDelete }) {
             select(row);
             dialog.current.showModal();
           }}>
-            <span className="text-xs text-cocoa-500">{dateLabel(row.created_at)} · {row.spread_type === 'single' ? 1 : 3} lá</span>
+            <span className="text-xs text-cocoa-700">{dateLabel(row.created_at)} · {row.spread_type === 'single' ? 1 : 3} lá</span>
             <span className="block truncate font-semibold">{row.question || 'Không có câu hỏi'}</span>
           </button>
-          <button disabled={deleting} className="p-3 text-blush-600 disabled:opacity-40" onClick={() => remove(row.id)}>Xóa</button>
+          <button disabled={deleting} className="p-3 text-cocoa-700 disabled:cursor-wait" onClick={() => remove(row.id)}>Xóa</button>
         </div>
       ))}
       <dialog ref={dialog} onClose={() => select(null)}
