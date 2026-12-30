@@ -1,3 +1,4 @@
+import TarotCardArt from './TarotCardArt';
 import DataService from '../services/DataService';
 import { normalizeTarotCards, validateTarotPayload } from '../lib/tarotValidation';
 import TarotHistory from './TarotHistory';
@@ -70,11 +71,11 @@ function CardFace({ item, position, revealed, index }) {
 
       <div className="w-full [perspective:1400px]">
         <div
-          className="relative aspect-[3/4] w-full transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] [transform-style:preserve-3d]"
+          className="relative aspect-[3/4] min-h-[180px] w-full transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] [transform-style:preserve-3d]"
           style={{ transform: revealed ? 'rotateY(0deg)' : 'rotateY(180deg)', transitionDelay: `${index * 120}ms` }}
         >
           {/* front */}
-          <div className="absolute inset-0 overflow-hidden rounded-2xl border border-white bg-gradient-to-br from-white via-blush-50 to-lilac-100 p-3 shadow-soft [backface-visibility:hidden]">
+          <div className="absolute inset-0 overflow-hidden rounded-2xl border border-white bg-gradient-to-br from-white via-blush-50 to-lilac-100 p-1.5 shadow-soft sm:p-3 [backface-visibility:hidden]">
             <div className="flex h-full flex-col">
               <div className="flex items-center justify-between gap-1">
                 <span className="font-display text-[10px] font-bold tracking-widest text-cocoa-300">{card.roman}</span>
@@ -87,8 +88,16 @@ function CardFace({ item, position, revealed, index }) {
                 </span>
               </div>
 
-              <div className="flex flex-1 items-center justify-center">
-                <span className="text-[30px] leading-none drop-shadow-sm sm:text-[42px]">{card.emoji}</span>
+              <div className="flex min-h-0 flex-1 items-center justify-center py-1">
+                <TarotCardArt
+                  cardId={card.id}
+                  name={card.name}
+                  arcana={card.arcana}
+                  roman={card.roman}
+                  reversed={item.reversed}
+                  emoji={card.emoji}
+                  className="h-full min-w-0 max-w-full text-[30px] drop-shadow-sm sm:text-[42px]"
+                />
               </div>
 
               <div className="border-t border-white/80 pt-1.5 sm:pt-2">
@@ -324,7 +333,7 @@ export default function TarotTab({ user, onDelete, onSession, onBack }) {
               “{question.trim()}”
             </p>
 
-            <div className={`mt-5 grid gap-3 ${spread === 1 ? 'mx-auto max-w-[190px] grid-cols-1' : 'grid-cols-3'}`}>
+            <div className={`mt-5 grid gap-1.5 sm:gap-3 ${spread === 1 ? 'mx-auto max-w-[190px] grid-cols-1' : 'grid-cols-3'}`}>
               {drawn.map((item, index) => (
                 <CardFace
                   key={`${item.cardId}-${index}`}
