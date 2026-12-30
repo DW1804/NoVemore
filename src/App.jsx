@@ -271,7 +271,9 @@ function Workspace({ id, onNavigate }) {
 
   return (
     <div inert={busy ? '' : undefined} aria-busy={busy}>
-      <div className="relative min-h-screen">
+      <div className={`relative min-h-screen ${
+        tab === 'couple' ? 'motion-reduce:[&_*]:animate-none motion-reduce:[&_*]:transition-none' : ''
+      }`}>
         <BackgroundDecor />
 
         <Sidebar groups={groups} active={tab} onChange={setTab} user={user} points={intimacy.points} />
@@ -281,7 +283,9 @@ function Workspace({ id, onNavigate }) {
             <div className="flex items-center justify-between gap-3 px-4 py-2.5">
               <Brand compact />
               {couple ? (
-                <span className="flex items-center gap-1 rounded-full bg-white/80 px-3 py-1.5 text-[11.5px] font-semibold text-blush-500 shadow-card ring-1 ring-white">
+                <span className={`flex items-center gap-1 rounded-full bg-white/80 px-3 py-1.5 text-[11.5px] font-semibold shadow-card ring-1 ring-white ${
+                  tab === 'couple' ? 'text-cocoa-600' : 'text-blush-500'
+                }`}>
                   <Heart className="h-3 w-3" fill="currentColor" strokeWidth={0} />
                   {days} ngày
                 </span>
@@ -296,7 +300,7 @@ function Workspace({ id, onNavigate }) {
           <main className="mx-auto w-full max-w-5xl px-4 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-5 md:max-w-[1020px] md:px-8 md:pb-12 md:pt-8">
             {tab === 'couple' && couple && (
               <div className="mb-4">
-                <p className="text-[11.5px] font-semibold uppercase tracking-[0.14em] text-blush-400">
+                <p className="text-[11.5px] font-semibold uppercase tracking-[0.14em] text-cocoa-600">
                   Không gian của hai đứa
                 </p>
                 <h1 className="font-display text-xl font-bold text-cocoa-800">
@@ -306,7 +310,7 @@ function Workspace({ id, onNavigate }) {
               </div>
             )}
 
-            <div key={tab} className={tab === 'council' ? '' : 'animate-fade-up'}>
+            <div key={tab} className={tab === 'council' ? '' : tab === 'couple' ? 'motion-safe:animate-fade-up' : 'animate-fade-up'}>
               {tab === 'couple' && couple && (
                 <CoupleTab
                   busy={busy}
