@@ -316,7 +316,7 @@ export default function CoupleTab({
             enterKeyHint="done"
             aria-label="Hoạt động mới"
             onChange={(event) => setDraft(event.target.value)}
-            placeholder="Thêm một việc hai đứa muốn làm…"
+            placeholder="Thêm hoạt động…"
             className="min-w-0 flex-1 rounded-2xl border border-cream-200 bg-white/80 px-3.5 py-2.5 text-base text-cocoa-800 placeholder:text-cocoa-600 outline-none"
           />
           <button
