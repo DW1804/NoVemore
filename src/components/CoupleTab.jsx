@@ -9,7 +9,7 @@ function MilestoneRow({ milestone, days }) {
   const pct = Math.min(100, Math.round((days / total) * 100));
   return (
     <div className="flex items-center gap-3">
-      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-lilac-100 text-[13px] font-bold text-lilac-500">
+      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-lilac-100 text-[13px] font-bold text-cocoa-600">
         {milestone.days - days}
       </span>
       <div className="min-w-0 flex-1">
@@ -82,7 +82,7 @@ export default function CoupleTab({
             <Sparkles className="h-3 w-3" /> Chuyện của hai đứa
           </span>
 
-          <p className="mt-4 text-sm font-medium text-cocoa-500">Chúng mình đã bên nhau</p>
+          <p className="mt-4 text-sm font-medium text-cocoa-600">Chúng mình đã bên nhau</p>
 
           {hasDate ? (
             <>
@@ -183,7 +183,7 @@ export default function CoupleTab({
           </span>
         </div>
 
-        <p className="mt-3 rounded-2xl bg-cream-100 px-3.5 py-2.5 text-[12.5px] leading-relaxed text-cocoa-500">
+        <p className="mt-3 rounded-2xl bg-cream-100 px-3.5 py-2.5 text-[12.5px] leading-relaxed text-cocoa-600">
           {progress.level.note}
         </p>
 
@@ -245,7 +245,7 @@ export default function CoupleTab({
           {visibleItems.map((item) => (
             <li
               key={item.id}
-              className={`group flex items-center gap-3 rounded-2xl border px-3 py-2.5 motion-safe:transition ${
+              className={`group flex items-center gap-1.5 rounded-2xl border px-3 py-2.5 motion-safe:transition ${
                 item.done ? 'border-blush-100 bg-blush-50/60' : 'border-cream-200 bg-white/60 hover:border-blush-200'
               }`}
             >
@@ -254,13 +254,18 @@ export default function CoupleTab({
                 disabled={busy}
                 aria-pressed={item.done}
                 aria-label={item.done ? 'Bỏ hoàn thành' : 'Đánh dấu hoàn thành'}
-                className={`grid h-10 w-10 shrink-0 place-items-center rounded-lg border motion-safe:transition ${
-                  item.done
-                    ? 'border-blush-300 bg-blush-100 text-cocoa-800'
-                    : 'border-cocoa-500 bg-white text-transparent hover:border-blush-300'
-                }`}
+                className="group/tick grid h-10 w-10 shrink-0 place-items-center rounded-xl motion-safe:transition"
               >
-                <Check className="h-3.5 w-3.5" strokeWidth={3} />
+                <span
+                  aria-hidden="true"
+                  className={`grid h-[22px] w-[22px] place-items-center rounded-md border motion-safe:transition ${
+                    item.done
+                      ? 'border-blush-300 bg-blush-100 text-cocoa-800'
+                      : 'border-cocoa-500 bg-white text-transparent group-hover/tick:border-blush-300'
+                  }`}
+                >
+                  <Check className="h-3.5 w-3.5" strokeWidth={3} />
+                </span>
               </button>
 
               <span
