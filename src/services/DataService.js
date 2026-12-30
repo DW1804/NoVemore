@@ -1,3 +1,4 @@
+import { advance, readEpoch } from '../lib/authIntent';
 import { watchCouple } from './coupleSync';
 import { supabase, supabaseUrl, supabaseAnonKey } from '../lib/supabaseClient';
 import { validateCouncilComment, validateCouncilPost, parseCouncilError } from '../lib/councilValidation';
@@ -68,8 +69,19 @@ async function me() {
   return data.session.user.id;
 }
 const DataService = {
+  advanceEpoch(live) {
+    return advance(navigator.locks, () => window.localStorage, live);
+  },
+  currentEpoch(epoch) {
+    try { return Boolean(navigator.locks && epoch && readEpoch(window.localStorage) === epoch); }
+    catch { return false; }
+  },
   watchCouple(id, coupleId, refresh, leave) {
-    return watchCouple(supabase, id, coupleId, refresh, leave);
+    const client = supabase;
+    const guard = fn => (...args) => {
+      if (client === supabase && (!client.intent || client.intent.live())) fn(...args);
+    };
+    return watchCouple(client, id, coupleId, guard(refresh), guard(leave));
   },
   profile(id) {
     return query(supabase.from('profiles').select('*').eq('id', id).single());
@@ -160,10 +172,12 @@ const DataService = {
     const deadline = Date.now() + 20_000;
     const timer = setTimeout(() => controller.abort(), 20_000);
     const { signal } = controller;
+    const client = supabase;
     async function send() {
+      if (client !== supabase || (client.intent && !client.intent.live())) return null;
       const { data, error } = await supabase.auth.getSession();
       const token = data?.session?.access_token;
-      if (error || !token) return null;
+      if (error || !token || client !== supabase) return null;
       signal.throwIfAborted();
       const response = await fetch(new URL('/functions/v1/tarot-reading', supabaseUrl), {
         method: 'POST',
@@ -173,7 +187,7 @@ const DataService = {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify(payload),
-        signal,
+        signal: client.intent ? AbortSignal.any([signal, client.intent.abort.signal]) : signal,
       });
       if (response.status === 429) return { source: 'quota_exceeded', remaining_quota: 0 };
       if (!response.ok) return null;
