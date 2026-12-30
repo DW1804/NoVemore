@@ -71,24 +71,13 @@ function CardFace({ item, position, revealed, index }) {
 
       <div className="w-full [perspective:1400px]">
         <div
-          className="relative aspect-[3/4] w-full transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] [transform-style:preserve-3d]"
+          className="relative aspect-[1/2] sm:aspect-[3/5] w-full transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] [transform-style:preserve-3d]"
           style={{ transform: revealed ? 'rotateY(0deg)' : 'rotateY(180deg)', transitionDelay: `${index * 120}ms` }}
         >
           {/* front */}
-          <div className="absolute inset-0 overflow-hidden rounded-2xl border border-white bg-gradient-to-br from-white via-blush-50 to-lilac-100 p-3 shadow-soft [backface-visibility:hidden]">
+          <div className="absolute inset-0 overflow-hidden rounded-2xl border border-white bg-gradient-to-br from-white via-blush-50 to-lilac-100 p-1 shadow-soft [backface-visibility:hidden] sm:p-3">
             <div className="flex h-full flex-col">
-              <div className="flex items-center justify-between gap-0.5 sm:gap-1">
-                <span className="font-display text-[10px] font-bold tracking-normal text-cocoa-800 sm:tracking-widest">{card.roman}</span>
-                <span
-                  className={`rounded-full px-1.5 py-0.5 text-[9px] font-bold tracking-wide text-cocoa-800 sm:uppercase ${
-                    item.reversed ? 'bg-lilac-200' : 'bg-blush-200'
-                  }`}
-                >
-                  {item.reversed ? 'Ngược' : 'Xuôi'}
-                </span>
-              </div>
-
-              <div className="flex min-h-0 flex-1 items-center justify-center sm:py-1">
+              <div className="flex min-h-0 flex-1 items-center justify-center">
                 <TarotCardArt
                   cardId={card.id}
                   name={card.name}
@@ -96,14 +85,23 @@ function CardFace({ item, position, revealed, index }) {
                   roman={card.roman}
                   reversed={item.reversed}
                   emoji={card.emoji}
-                  className="h-full min-w-0 max-w-full text-[30px] drop-shadow-sm sm:text-[42px]"
+                  className="h-full min-w-0 max-w-full text-[34px] drop-shadow-sm sm:text-[48px]"
                 />
               </div>
 
-              <div className="border-t border-white/80 pt-0.5 sm:pt-2">
-                <p className="font-display text-[11px] font-bold leading-tight text-cocoa-800 sm:text-[13px]">
-                  {card.name}
-                </p>
+              <div className="border-t border-white/80 pt-1 sm:pt-1.5">
+                <div className="flex flex-wrap items-center justify-center gap-0.5 sm:justify-between sm:gap-1">
+                  <p className="min-w-0 [overflow-wrap:anywhere] font-display text-[11px] font-bold leading-tight text-cocoa-800 sm:text-[13px]">
+                    {card.name}
+                  </p>
+                  <span
+                    className={`shrink-0 rounded-full px-1.5 py-0.5 text-[9px] font-bold tracking-wide text-cocoa-800 sm:uppercase ${
+                      item.reversed ? 'bg-lilac-200' : 'bg-blush-200'
+                    }`}
+                  >
+                    {item.reversed ? 'Ngược' : 'Xuôi'}
+                  </span>
+                </div>
                 <p className="mt-0.5 hidden truncate text-[9.5px] italic text-cocoa-700 sm:block">{card.arcana}</p>
                 <p className="mt-1 hidden text-[9px] leading-snug text-cocoa-700 sm:block">
                   {(item.reversed ? card.reversed : card.upright).slice(0, 2).join(' · ')}
@@ -341,7 +339,7 @@ export default function TarotTab({ user, onDelete, onSession, onBack }) {
               “{question.trim()}”
             </p>
 
-            <div className={`mt-5 grid gap-3 ${spread === 1 ? 'mx-auto max-w-[190px] grid-cols-1' : 'grid-cols-3'}`}>
+            <div className={`mt-5 grid ${spread === 1 ? 'mx-auto w-full max-w-[260px] grid-cols-1 sm:max-w-[320px]' : 'grid-cols-3 gap-1 sm:gap-3'}`}>
               {drawn.map((item, index) => (
                 <CardFace
                   key={`${item.cardId}-${index}`}
