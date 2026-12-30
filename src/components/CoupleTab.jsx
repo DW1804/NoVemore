@@ -87,7 +87,7 @@ export default function CoupleTab({
           {hasDate ? (
             <>
               <div className="mt-1 flex items-end gap-2">
-                <span className="bg-gradient-to-br from-blush-500 to-lilac-400 bg-clip-text font-display text-[64px] font-bold leading-none text-transparent sm:text-[76px]">
+                <span className="bg-gradient-to-br from-cocoa-800 to-cocoa-600 bg-clip-text font-display text-[64px] font-bold leading-none text-transparent sm:text-[76px]">
                   {days}
                 </span>
                 <span className="pb-2 text-lg font-semibold text-cocoa-600">ngày</span>
@@ -97,14 +97,14 @@ export default function CoupleTab({
                 <span className="font-semibold text-cocoa-800">{user.name}</span>
                 <span className="text-cocoa-600">&</span>
                 <span className="font-semibold text-cocoa-800">{user.partnerName || 'người ấy'}</span>
-                <span className="text-cocoa-300">·</span>
+                <span className="text-cocoa-600">·</span>
                 <span className="text-cocoa-600">từ {formatDate(user.startDate)}</span>
               </p>
             </>
           ) : (
             <div className="mt-2">
               <p className="font-display text-xl font-bold text-cocoa-800">Chưa có ngày bắt đầu</p>
-              <p className="mt-1 text-sm text-cocoa-500">Thêm ngày hai bạn bắt đầu để mình đếm giúp nhé.</p>
+              <p className="mt-1 text-sm text-cocoa-600">Thêm ngày hai bạn bắt đầu để mình đếm giúp nhé.</p>
               <button
                 onClick={onGoSettings}
                 className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-xs font-semibold text-cocoa-700 shadow-card motion-safe:transition hover:bg-blush-50"
