@@ -315,3 +315,86 @@ test('closing the unresolved warning returns focus to the activity input', async
   assert.equal(s.form.title, 'picnic');
   assert.equal(posts.length, 1);
 });
+
+function storageEvent(key) {
+  window.dispatchEvent(Object.assign(new Event('storage'), { key }));
+}
+
+test('already-open tabs share warnings, preserve edits and require consent without auto POST', async t => {
+  const a = await mount(t);
+  const b = await mount(t);
+  act(() => { a.form.edit('picnic'); b.form.edit('other draft'); });
+  respond = () => { throw Error('lost ACK'); };
+  await act(() => a.form.submit());
+  const marker = [...store.keys()].find(k => k.endsWith('.sent'));
+  act(() => storageEvent(marker));
+  assert.equal(b.ui.root.findByProps({ role: 'alert' }).children[0], warning);
+  assert.equal(b.form.title, 'other draft');
+  assert.equal(posts.length, 1);
+  let confirms = 0;
+  window.confirm = () => { confirms++; return false; };
+  await act(() => b.form.submit());
+  assert.equal(confirms, 1);
+  assert.equal(posts.length, 1);
+  window.confirm = () => { confirms++; return true; };
+  respond = ok;
+  await act(() => b.form.submit());
+  assert.equal(confirms, 2);
+  assert.equal(posts.length, 2);
+  assert.equal(a.form.title, 'picnic');
+  act(() => { a.form.dismiss(a.form.unresolved[0]); storageEvent(marker); });
+  assert.deepEqual(b.form.unresolved, []);
+});
+
+test('missed storage event, unreadable pending before and after consent block all additional POSTs', async t => {
+  const b = await mount(t);
+  act(() => b.form.edit('keep'));
+  respond = () => { throw Error('lost ACK'); };
+  await save();
+  const get = window.localStorage.getItem;
+  const failRead = key => {
+    if (store.has(key) && key.endsWith('.sent')) throw Error('denied');
+    return get(key);
+  };
+  window.localStorage.getItem = failRead;
+  await act(() => b.form.submit());
+  assert.match(b.form.message, /Không thể đọc/);
+  assert.equal(posts.length, 1);
+  window.localStorage.getItem = get;
+  let confirmed = false;
+  window.confirm = () => { confirmed = true; window.localStorage.getItem = failRead; return true; };
+  await act(() => b.form.submit());
+  assert.ok(confirmed);
+  assert.equal(posts.length, 1);
+  assert.equal(b.form.title, 'keep');
+  assert.match(b.form.message, /Không thể đọc/);
+  assert.equal(store.size, 2);
+});
+
+test('new pending during confirmation invalidates consent and other scopes stay isolated', async t => {
+  const b = await mount(t);
+  act(() => b.form.edit('keep'));
+  respond = () => { throw Error('lost ACK'); };
+  const { snapshot } = await save();
+  const [key] = store.keys();
+  const copy = (user, couple) => {
+    const id = crypto.randomUUID();
+    const next = key.replace(uid, user).replace(cid, couple).replace(snapshot.id, id);
+    store.set(next, JSON.stringify({ ...snapshot, user_id: user, couple_id: couple, id }));
+    store.set(next + '.sent', id);
+    storageEvent(next + '.sent');
+  };
+  act(() => { copy('stranger', cid); copy(uid, 'other'); });
+  assert.deepEqual(b.form.unresolved, []);
+  window.confirm = () => { copy(uid, cid); return true; };
+  await act(() => b.form.submit());
+  assert.equal(posts.length, 1);
+  assert.equal(b.form.unresolved.length, 2);
+  assert.equal(b.form.title, 'keep');
+  assert.match(b.form.message, /Chưa gửi/);
+  cid = 'new';
+  await b.switch(cid);
+  act(() => storageEvent(key));
+  assert.equal(b.form.title, '');
+  assert.deepEqual(b.form.unresolved, []);
+});

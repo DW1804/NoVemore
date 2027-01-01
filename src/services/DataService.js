@@ -161,22 +161,40 @@ const DataService = {
   clearSnapshot,
   async recoverChecklist(uid, cid) {
     await verifyMember(uid, cid);
+    return DataService.pendingChecklist(uid, cid);
+  },
+  watchChecklist(uid, cid, refresh) {
+    function onStorage({ key }) {
+      if (key === null || key.startsWith(checklistPrefix(uid, cid))) refresh();
+    }
+    const target = window;
+    target.addEventListener('storage', onStorage);
+    return () => target.removeEventListener('storage', onStorage);
+  },
+  pendingChecklist(uid, cid) {
+    // Never treat an unreadable pending record as consent to create again.
     const storage = window.localStorage;
     const snapshots = [];
     for (let i = 0; i < storage.length; i++) {
       const key = storage.key(i);
-      if (!key?.startsWith(checklistPrefix(uid, cid)) || key.endsWith('.sent')) continue;
-      const s = read(key, null);
-      if (s?.user_id === uid && s.couple_id === cid && key === snapshotKey(s) &&
+      if (!key) throw Error('Storage changed');
+      if (!key.startsWith(checklistPrefix(uid, cid)) || !key.endsWith('.sent')) continue;
+      const marker = storage.getItem(key);
+      if (marker === 'retired') continue;
+      const payload = key.slice(0, -5);
+      const s = JSON.parse(storage.getItem(payload));
+      if (s?.user_id === uid && s.couple_id === cid && payload === snapshotKey(s) &&
           s.pending === true && Number.isSafeInteger(s.version) && s.version >= 0 &&
           [s.flow, s.id].every(value => /^[0-9a-f-]{36}$/i.test(value)) &&
           typeof s.title === 'string' && s.title && s.title === s.title.trim() &&
-          storage.getItem(key + '.sent') === s.id) snapshots.push(s);
+          marker === s.id) snapshots.push(s);
+      else throw Error('Invalid pending snapshot');
     }
     return snapshots.sort((a, b) => b.created - a.created);
   },
   async addChecklistItem(uid, cid, draft, current) {
     let snapshot;
+    let blocked;
     let prepared = false;
     let dispatched = false;
     const ready = () => current() && navigator.onLine !== false;
@@ -205,6 +223,14 @@ const DataService = {
             prepared = true;
             if (storage.getItem(key) !== JSON.stringify(snapshot) || !ready())
               throw Error('Snapshot unavailable');
+            // Consent covers only the exact records seen before confirmation.
+            blocked = { state: 'unreadable' };
+            const pending = DataService.pendingChecklist(uid, cid);
+            if (pending.some(item => !draft.confirmed?.includes(JSON.stringify(item)))) {
+              blocked = { state: 'changed', pending };
+              throw Error('New pending operation');
+            }
+            blocked = null;
             // An interrupted preparation alone never means an ACK was lost.
             storage.setItem(key + '.sent', snapshot.id);
             if (storage.getItem(key + '.sent') !== snapshot.id ||
@@ -228,7 +254,7 @@ const DataService = {
     } catch {
       if (dispatched) return { state: 'unknown', snapshot };
       if (prepared) clearSnapshot(snapshot);
-      return { state: 'unsent' };
+      return blocked || { state: 'unsent' };
     }
   },
   async toggleChecklistItem({ id, done }) {

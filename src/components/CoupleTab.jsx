@@ -30,6 +30,7 @@ function MilestoneRow({ milestone, days }) {
 }
 
 const warning = 'Chưa xác nhận được kết quả lưu. Vui lòng kiểm tra danh sách trước khi thêm lại.';
+const unreadable = 'Chưa gửi hoạt động. Không thể đọc trạng thái lưu trước đó. Vui lòng kiểm tra bộ nhớ trình duyệt.';
 const unsent = 'Chưa gửi hoạt động. Hãy kiểm tra kết nối và bộ nhớ trình duyệt.';
 
 // Owned by Workspace so switching tabs cannot release the lock or lose edits.
@@ -64,6 +65,26 @@ export function useChecklistDraft(uid, cid, reload, notify, profile, departed) {
     });
   }, [uid, cid, profile]);
 
+  useLayoutEffect(() => {
+    if (!cid) return;
+    const session = scope.current;
+    function refresh() {
+      if (!session.restored || scope.current !== session) return;
+      if (session.sending) {
+        session.refreshAfterSend = refresh;
+        return;
+      }
+      try {
+        session.unresolved = DataService.pendingChecklist(uid, cid);
+        if (session.message === unreadable) session.message = '';
+      } catch {
+        session.message = unreadable;
+      }
+      setView({ ...session });
+    }
+    return DataService.watchChecklist(uid, cid, refresh);
+  }, [uid, cid]);
+
   function edit(title) {
     const session = scope.current;
     session.version++;
@@ -81,6 +102,13 @@ export function useChecklistDraft(uid, cid, reload, notify, profile, departed) {
     const active = () => session === scope.current && departed?.current !== cid;
     const current = () => active() && session.version === version;
     try {
+      try {
+        session.unresolved = DataService.pendingChecklist(uid, cid);
+      } catch {
+        session.message = unreadable;
+        return;
+      }
+      const confirmedItems = session.unresolved.map(item => JSON.stringify(item));
       if (session.unresolved.length) {
         const confirmed = window.confirm(warning + '\nTạo lại có thể gây trùng hoạt động. Bạn vẫn muốn tiếp tục?');
         if (active()) inputRef.current?.focus();
@@ -88,11 +116,17 @@ export function useChecklistDraft(uid, cid, reload, notify, profile, departed) {
       }
       if (!current()) return;
       session.flow ||= globalThis.crypto?.randomUUID?.();
-      const result = await DataService.addChecklistItem(uid, cid, { version, title, flow: session.flow }, current);
+      const result = await DataService.addChecklistItem(uid, cid, {
+        version, title, flow: session.flow, confirmed: confirmedItems,
+      }, current);
       if (!active()) return;
       if (result.state === 'saved') {
         if (current()) edit('');
         notify('Đã thêm hoạt động');
+      } else if (result.state === 'unreadable' || result.state === 'changed') {
+        if (result.pending) session.unresolved = result.pending;
+        session.message = result.pending ? 'Chưa gửi hoạt động. Hãy kiểm tra lần lưu mới từ tab khác.' : unreadable;
+        return;
       } else if (result.state === 'unknown') {
         session.unresolved = [result.snapshot, ...session.unresolved];
         session.message = '';
@@ -105,6 +139,8 @@ export function useChecklistDraft(uid, cid, reload, notify, profile, departed) {
       void reload();
     } finally {
       session.sending = false;
+      session.refreshAfterSend?.();
+      session.refreshAfterSend = null;
       if (session === scope.current) setView({ ...session });
     }
   }
