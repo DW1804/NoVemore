@@ -1,3 +1,4 @@
+import { createClient } from '@supabase/supabase-js';
 import { watchCouple } from './coupleSync';
 import { supabase, supabaseUrl, supabaseAnonKey } from '../lib/supabaseClient';
 import { validateCouncilComment, validateCouncilPost, parseCouncilError } from '../lib/councilValidation';
@@ -67,6 +68,30 @@ async function me() {
   if (!data.session) throw Error('Vui lòng đăng nhập lại');
   return data.session.user.id;
 }
+const checklistPrefix = (uid, cid) => `novemore.v2.checklist.${uid}.${cid}.`;
+const snapshotKey = s => checklistPrefix(s.user_id, s.couple_id) + s.flow + '.' + s.id;
+
+async function verifyMember(uid, cid) {
+  if (!uid || !cid || await me() !== uid) throw Error('Session changed');
+  const profile = await DataService.profile(uid);
+  if (profile.id !== uid || profile.couple_id !== cid) throw Error('Profile changed');
+  const pair = await query(supabase.from('couples').select('*').eq('id', cid).single());
+  if (pair.id !== cid || !['active', 'pending'].includes(pair.status) ||
+      ![pair.partner_a_id, pair.partner_b_id].includes(uid) || await me() !== uid)
+    throw Error('Membership changed');
+}
+
+function clearSnapshot(snapshot) {
+  try {
+    const key = snapshotKey(snapshot);
+    if (window.localStorage.getItem(key) !== JSON.stringify(snapshot)) return;
+    // Retire the dispatch marker first. A failed payload cleanup cannot undo ACK.
+    try { window.localStorage.setItem(key + '.sent', 'retired'); } catch { /* still try deletion */ }
+    window.localStorage.removeItem(key + '.sent');
+    window.localStorage.removeItem(key);
+  } catch { /* storage may have become unavailable */ }
+}
+
 const DataService = {
   watchCouple(id, coupleId, refresh, leave) {
     return watchCouple(supabase, id, coupleId, refresh, leave);
@@ -133,10 +158,104 @@ const DataService = {
           .single(),
       );
   },
-  async addChecklistItem(cid, title) {
-    await query(
-      supabase.from('checklist_items').insert({ couple_id: cid, title: title.trim(), created_by: await me() }),
-    );
+  clearSnapshot,
+  async recoverChecklist(uid, cid) {
+    await verifyMember(uid, cid);
+    return DataService.pendingChecklist(uid, cid);
+  },
+  watchChecklist(uid, cid, refresh) {
+    function onStorage({ key }) {
+      if (key === null || key.startsWith(checklistPrefix(uid, cid))) refresh();
+    }
+    const target = window;
+    target.addEventListener('storage', onStorage);
+    return () => target.removeEventListener('storage', onStorage);
+  },
+  pendingChecklist(uid, cid) {
+    // Never treat an unreadable pending record as consent to create again.
+    const storage = window.localStorage;
+    const snapshots = [];
+    for (let i = 0; i < storage.length; i++) {
+      const key = storage.key(i);
+      if (!key) throw Error('Storage changed');
+      if (!key.startsWith(checklistPrefix(uid, cid)) || !key.endsWith('.sent')) continue;
+      const marker = storage.getItem(key);
+      if (marker === 'retired') continue;
+      const payload = key.slice(0, -5);
+      const s = JSON.parse(storage.getItem(payload));
+      if (s?.user_id === uid && s.couple_id === cid && payload === snapshotKey(s) &&
+          s.pending === true && Number.isSafeInteger(s.version) && s.version >= 0 &&
+          [s.flow, s.id].every(value => /^[0-9a-f-]{36}$/i.test(value)) &&
+          typeof s.title === 'string' && s.title && s.title === s.title.trim() &&
+          marker === s.id) snapshots.push(s);
+      else throw Error('Invalid pending snapshot');
+    }
+    return snapshots.sort((a, b) => b.created - a.created);
+  },
+  async addChecklistItem(uid, cid, draft, current) {
+    let snapshot;
+    let blocked;
+    let prepared = false;
+    let dispatched = false;
+    const ready = () => current() && navigator.onLine !== false;
+    try {
+      if (!ready() || !draft.title.trim()) throw Error('Not ready');
+      await verifyMember(uid, cid);
+      snapshot = {
+        user_id: uid, couple_id: cid, flow: draft.flow || crypto.randomUUID(),
+        id: crypto.randomUUID(), version: draft.version, title: draft.title.trim(),
+        pending: true, created: Date.now(),
+      };
+      const key = snapshotKey(snapshot);
+      // The SDK can await credentials after insert(). Guard the actual fetch.
+      const client = createClient(supabaseUrl, supabaseAnonKey, {
+        accessToken: async () => {
+          const { data: { session } } = await supabase.auth.getSession();
+          if (session?.user.id !== uid || !session.access_token) throw Error('Session changed');
+          return session.access_token;
+        },
+        global: {
+          fetch(url, init) {
+            if (dispatched || !ready()) throw Error('Cancelled');
+            const storage = window.localStorage;
+            if (storage.getItem(key) !== null || storage.getItem(key + '.sent') !== null ||
+                !writeStored(key, snapshot)) throw Error('Snapshot unavailable');
+            prepared = true;
+            if (storage.getItem(key) !== JSON.stringify(snapshot) || !ready())
+              throw Error('Snapshot unavailable');
+            // Consent covers only the exact records seen before confirmation.
+            blocked = { state: 'unreadable' };
+            const pending = DataService.pendingChecklist(uid, cid);
+            if (pending.some(item => !draft.confirmed?.includes(JSON.stringify(item)))) {
+              blocked = { state: 'changed', pending };
+              throw Error('New pending operation');
+            }
+            blocked = null;
+            // An interrupted preparation alone never means an ACK was lost.
+            storage.setItem(key + '.sent', snapshot.id);
+            if (storage.getItem(key + '.sent') !== snapshot.id ||
+                storage.getItem(key) !== JSON.stringify(snapshot) || !ready()) throw Error('Cancelled');
+            dispatched = true;
+            return fetch(url, init);
+          },
+        },
+      });
+      const { error, status } = await client.from('checklist_items')
+        .insert({ couple_id: cid, title: snapshot.title, created_by: uid })
+        .abortSignal(AbortSignal.timeout(20000)).retry(false);
+      // Only a structured database rejection is definitive after dispatch.
+      if (dispatched && status >= 400 && status < 500 && /^(22|23|42)[A-Z0-9]{3}$/.test(error?.code)) {
+        clearSnapshot(snapshot);
+        return { state: 'rejected' };
+      }
+      if (error) throw error;
+      clearSnapshot(snapshot);
+      return { state: 'saved' };
+    } catch {
+      if (dispatched) return { state: 'unknown', snapshot };
+      if (prepared) clearSnapshot(snapshot);
+      return blocked || { state: 'unsent' };
+    }
   },
   async toggleChecklistItem({ id, done }) {
     await query(
