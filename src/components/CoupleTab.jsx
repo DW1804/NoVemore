@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import DataService from '../services/DataService';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { Bell, CalendarDays, Check, CheckCircle2, Heart, Plus, Search, Sparkles, Trash2, Trophy, X } from 'lucide-react';
 import { countChecklist, filterChecklist } from '../lib/checklistFilter';
 import { daysTogether, formatDate, nextMilestones } from '../lib/milestones';
@@ -28,18 +29,101 @@ function MilestoneRow({ milestone, days }) {
   );
 }
 
+const warning = 'Chưa xác nhận được kết quả lưu. Vui lòng kiểm tra danh sách trước khi thêm lại.';
+const unsent = 'Chưa gửi hoạt động. Hãy kiểm tra kết nối và bộ nhớ trình duyệt.';
+
+// Owned by Workspace so switching tabs cannot release the lock or lose edits.
+export function useChecklistDraft(uid, cid, reload, notify, profile, departed) {
+  const scope = useRef(null);
+  const [view, setView] = useState({ title: '', unresolved: [] });
+
+  useLayoutEffect(() => {
+    const session = { title: '', version: 0, unresolved: [], restoring: !!cid };
+    scope.current = session;
+    setView({ ...session });
+    return () => { scope.current = null; };
+  }, [uid, cid]);
+
+  useLayoutEffect(() => {
+    const session = scope.current;
+    if (!cid || session.restored || session.reading) return;
+    session.reading = true;
+    DataService.recoverChecklist(uid, cid).then(items => {
+      if (scope.current !== session) return;
+      session.restored = true;
+      session.restoring = false;
+      session.message = '';
+      session.unresolved = items;
+      if (!session.version && items.length) session.title = items[0].title;
+    }).catch(() => {
+      session.message = 'Không thể kiểm tra lần lưu trước. Hãy kết nối lại trước khi gửi.';
+    }).finally(() => {
+      session.reading = false;
+      if (scope.current === session) setView({ ...session });
+    });
+  }, [uid, cid, profile]);
+
+  function edit(title) {
+    const session = scope.current;
+    session.version++;
+    session.title = title;
+    if (!session.restoring) session.message = '';
+    setView({ ...session });
+  }
+
+  async function submit() {
+    const session = scope.current;
+    if (!session || session.sending || session.restoring || !session.title.trim()) return;
+    session.sending = true;
+    setView({ ...session });
+    const { version, title } = session;
+    const active = () => session === scope.current && departed?.current !== cid;
+    const current = () => active() && session.version === version;
+    try {
+      if (session.unresolved.length &&
+          !window.confirm(warning + '\nTạo lại có thể gây trùng hoạt động. Bạn vẫn muốn tiếp tục?')) return;
+      if (!current()) return;
+      session.flow ||= globalThis.crypto?.randomUUID?.();
+      const result = await DataService.addChecklistItem(uid, cid, { version, title, flow: session.flow }, current);
+      if (!active()) return;
+      if (result.state === 'saved') {
+        if (current()) edit('');
+        notify('Đã thêm hoạt động');
+      } else if (result.state === 'unknown') {
+        session.unresolved = [result.snapshot, ...session.unresolved];
+        session.message = '';
+      } else {
+        session.message = unsent;
+        return;
+      }
+      void reload();
+    } finally {
+      session.sending = false;
+      if (session === scope.current) setView({ ...session });
+    }
+  }
+
+  function dismiss(item) {
+    const session = scope.current;
+    DataService.clearSnapshot(item);
+    session.unresolved = session.unresolved.filter(s => s.id !== item.id);
+    setView({ ...session });
+  }
+  return { ...view, edit, submit, dismiss };
+}
+
 export default function CoupleTab({
   user,
   checklist,
   intimacy,
   onToggle,
-  onAdd,
+  composer,
   onRemove,
   onPreviewAnniversary,
   onGoSettings,
   busy = false,
 }) {
-  const [draft, setDraft] = useState('');
+  const draft = composer.title;
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState('all');
   const coupleInfo = user.couple;
@@ -52,11 +136,9 @@ export default function CoupleTab({
   const counts = countChecklist(checklist);
   const visibleItems = filterChecklist(checklist, { query, status });
 
-  const submit = async (event) => {
+  const submit = (event) => {
     event.preventDefault();
-    if (busy || !draft.trim()) return;
-    if (!(await onAdd(draft))) return;
-    setDraft('');
+    if (!busy) return composer.submit();
   };
 
   const isPending = coupleInfo?.status === 'pending';
@@ -310,18 +392,31 @@ export default function CoupleTab({
           )}
         </ul>
 
+        {composer.message && <p role="alert" className="mt-3 text-sm text-cocoa-800">{composer.message}</p>}
+        {composer.unresolved.length > 0 && (
+          <div className="mt-3 rounded-2xl bg-cream-100 p-3 text-sm text-cocoa-800">
+            <p role="alert">{warning}</p>
+            {composer.unresolved.map(item => (
+              <div key={item.id} className="mt-1 flex flex-wrap items-center gap-2">
+                <span className="min-w-0 flex-1 break-words">{item.title}</span>
+                <button type="button" className="font-semibold" onClick={() => composer.edit(item.title)}>Dùng nháp</button>
+                <button type="button" disabled={composer.sending} onClick={() => composer.dismiss(item)}>Đã kiểm tra</button>
+              </div>
+            ))}
+          </div>
+        )}
         <form onSubmit={submit} className="mt-3 flex items-center gap-2">
           <input
             value={draft}
             enterKeyHint="done"
             aria-label="Hoạt động mới"
-            onChange={(event) => setDraft(event.target.value)}
+            onChange={(event) => composer.edit(event.target.value)}
             placeholder="Thêm hoạt động…"
             className="min-w-0 flex-1 rounded-2xl border border-cream-200 bg-white/80 px-3.5 py-2.5 text-base text-cocoa-800 placeholder:text-cocoa-600 outline-none"
           />
           <button
             type="submit"
-            disabled={busy || !draft.trim()}
+            disabled={busy || composer.sending || composer.restoring || !draft.trim()}
             className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-blush-200 text-cocoa-800 shadow-card motion-safe:transition hover:bg-blush-300 motion-safe:active:scale-95 disabled:opacity-40"
             aria-label="Thêm hoạt động"
           >

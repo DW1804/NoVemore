@@ -18,7 +18,7 @@ import BottomNav from './components/BottomNav';
 import Brand from './components/Brand';
 import Sidebar from './components/Sidebar';
 import Onboarding from './components/Onboarding';
-import CoupleTab from './components/CoupleTab';
+import CoupleTab, { useChecklistDraft } from './components/CoupleTab';
 import PlayTab from './components/PlayTab';
 import TarotTab from './components/TarotTab';
 import PhotoboothTab from './components/PhotoboothTab';
@@ -205,7 +205,7 @@ function Workspace({ id, onNavigate }) {
     if (!item) return false;
     return run(() => DataService.toggleChecklistItem(item), 'Đã cập nhật hoạt động');
   };
-  const handleAddTask = (text) => run(() => DataService.addChecklistItem(user.couple.id, text), 'Đã thêm hoạt động');
+  const composer = useChecklistDraft(id, cid, reload, notify, user, departed);
   const handleRemoveTask = (id) => run(() => DataService.removeChecklistItem(id), 'Đã xoá hoạt động');
   const handleCardDone = useCallback(() => run(() => DataService.activity('card'), 'Đã ghi nhận thẻ bài'), [run]);
   const handleStripDone = useCallback(() => run(() => DataService.activity('photo'), 'Đã ghi nhận dải ảnh'), [run]);
@@ -313,12 +313,13 @@ function Workspace({ id, onNavigate }) {
             <div key={tab} className={tab === 'council' ? '' : tab === 'couple' ? 'motion-safe:animate-fade-up' : 'animate-fade-up'}>
               {tab === 'couple' && couple && (
                 <CoupleTab
+                  key={cid}
                   busy={busy}
                   user={user}
                   checklist={checklist}
                   intimacy={intimacy}
                   onToggle={handleToggleTask}
-                  onAdd={handleAddTask}
+                  composer={composer}
                   onRemove={handleRemoveTask}
                   onPreviewAnniversary={() => setAnniversaryOpen(true)}
                   onGoSettings={() => setTab('settings')}
