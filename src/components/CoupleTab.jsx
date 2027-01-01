@@ -35,6 +35,7 @@ const unsent = 'Chưa gửi hoạt động. Hãy kiểm tra kết nối và bộ
 // Owned by Workspace so switching tabs cannot release the lock or lose edits.
 export function useChecklistDraft(uid, cid, reload, notify, profile, departed) {
   const scope = useRef(null);
+  const inputRef = useRef(null);
   const [view, setView] = useState({ title: '', unresolved: [] });
 
   useLayoutEffect(() => {
@@ -80,8 +81,11 @@ export function useChecklistDraft(uid, cid, reload, notify, profile, departed) {
     const active = () => session === scope.current && departed?.current !== cid;
     const current = () => active() && session.version === version;
     try {
-      if (session.unresolved.length &&
-          !window.confirm(warning + '\nTạo lại có thể gây trùng hoạt động. Bạn vẫn muốn tiếp tục?')) return;
+      if (session.unresolved.length) {
+        const confirmed = window.confirm(warning + '\nTạo lại có thể gây trùng hoạt động. Bạn vẫn muốn tiếp tục?');
+        if (active()) inputRef.current?.focus();
+        if (!confirmed) return;
+      }
       if (!current()) return;
       session.flow ||= globalThis.crypto?.randomUUID?.();
       const result = await DataService.addChecklistItem(uid, cid, { version, title, flow: session.flow }, current);
@@ -93,7 +97,9 @@ export function useChecklistDraft(uid, cid, reload, notify, profile, departed) {
         session.unresolved = [result.snapshot, ...session.unresolved];
         session.message = '';
       } else {
-        session.message = unsent;
+        session.message = result.state === 'rejected'
+          ? 'Máy chủ đã từ chối lưu hoạt động. Bản nháp vẫn được giữ.'
+          : unsent;
         return;
       }
       void reload();
@@ -106,10 +112,11 @@ export function useChecklistDraft(uid, cid, reload, notify, profile, departed) {
   function dismiss(item) {
     const session = scope.current;
     DataService.clearSnapshot(item);
+    inputRef.current?.focus();
     session.unresolved = session.unresolved.filter(s => s.id !== item.id);
     setView({ ...session });
   }
-  return { ...view, edit, submit, dismiss };
+  return { ...view, inputRef, edit, submit, dismiss };
 }
 
 export default function CoupleTab({
@@ -407,6 +414,7 @@ export default function CoupleTab({
         )}
         <form onSubmit={submit} className="mt-3 flex items-center gap-2">
           <input
+            ref={composer.inputRef}
             value={draft}
             enterKeyHint="done"
             aria-label="Hoạt động mới"

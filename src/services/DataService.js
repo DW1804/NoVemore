@@ -214,9 +214,15 @@ const DataService = {
           },
         },
       });
-      await query(client.from('checklist_items')
+      const { error, status } = await client.from('checklist_items')
         .insert({ couple_id: cid, title: snapshot.title, created_by: uid })
-        .abortSignal(AbortSignal.timeout(20000)).retry(false));
+        .abortSignal(AbortSignal.timeout(20000)).retry(false);
+      // Only a structured database rejection is definitive after dispatch.
+      if (dispatched && status >= 400 && status < 500 && /^(22|23|42)[A-Z0-9]{3}$/.test(error?.code)) {
+        clearSnapshot(snapshot);
+        return { state: 'rejected' };
+      }
+      if (error) throw error;
       clearSnapshot(snapshot);
       return { state: 'saved' };
     } catch {

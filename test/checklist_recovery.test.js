@@ -130,7 +130,9 @@ async function mount(t, reload = () => {}) {
     const composer = state.form = useChecklistDraft(uid, id, reload, m => state.notices.push(m), id);
     return React.createElement(Tab, { composer, user: { couple: { id } }, checklist: [], intimacy: { points: 0 } });
   }
-  await act(async () => { state.ui = renderer.create(React.createElement(Harness, { id: cid })); });
+  await act(async () => { state.ui = renderer.create(React.createElement(Harness, { id: cid }), {
+    createNodeMock: node => ({ focus: () => { state.focus = node.props['aria-label']; } }),
+  }); });
   state.switch = id => act(async () => state.ui.update(React.createElement(Harness, { id })));
   t.after(() => { act(() => state.ui.unmount()); });
   return state;
@@ -166,6 +168,7 @@ test('unknown, restored risk confirmation, re-entry, retry snapshot and isolated
   assert.equal(b.ui.root.findByProps({ role: 'alert' }).children[0], warning);
   window.confirm = () => false;
   await act(() => b.form.submit());
+  assert.equal(b.focus, 'Hoạt động mới');
   assert.equal(posts.length, 1);
   const put = window.localStorage.setItem;
   window.confirm = () => true;
@@ -286,4 +289,29 @@ test('edit after pending readback cancels dispatch, keeps replacement draft and 
   assert.match(s.form.message, /Chưa gửi/);
   assert.deepEqual(await service.recoverChecklist(uid, cid), []);
   assert.equal(store.size, 0);
+});
+
+test('403 RLS rejection preserves draft without an ambiguous retry or reload', async t => {
+  const s = await mount(t, () => assert.fail('unexpected reload'));
+  respond = () => Response.json({ code: '42501', message: 'row-level security' }, { status: 403 });
+  act(() => s.form.edit('picnic'));
+  await act(() => s.form.submit());
+  assert.equal(posts.length, 1);
+  assert.equal(s.form.title, 'picnic');
+  assert.match(s.form.message, /từ chối/);
+  assert.equal(s.form.unresolved.length, 0);
+  assert.equal(store.size, 0);
+  assert.deepEqual(s.notices, []);
+});
+
+test('closing the unresolved warning returns focus to the activity input', async t => {
+  const s = await mount(t);
+  respond = () => new Response(null, { status: 503 });
+  act(() => s.form.edit('picnic'));
+  await act(() => s.form.submit());
+  const dismiss = s.ui.root.findAllByType('button').find(node => node.children[0] === 'Đã kiểm tra');
+  act(() => dismiss.props.onClick());
+  assert.equal(s.focus, 'Hoạt động mới');
+  assert.equal(s.form.title, 'picnic');
+  assert.equal(posts.length, 1);
 });
